@@ -4,29 +4,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Manage your advertised products on BLYCESS.">
+    <meta name="description" content="Manage your BLYCESS account.">
     <title>BLYCESS | My Account</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/navigation.js" defer></script>
 </head>
 <body>
 
 <header class="navbar">
     <a href="index.html" class="logo">BLY<span>CESS</span></a>
-
     <nav class="nav-links">
         <a href="index.html">Home</a>
         <a href="marketplace.html">Marketplace</a>
         <a href="sell.html">Sell Product</a>
-        <a href="register.html">Register</a>
-        <a href="login.html">Login</a>
         <a href="account.html">My Account</a>
+        <button type="button" id="logoutButton" class="primary-button">Logout</button>
     </nav>
 </header>
 
 <section class="section">
     <div class="section-heading">
         <h1>My Account</h1>
-        <p>Products currently saved in this browser.</p>
+        <p>Manage your personal information and account settings.</p>
     </div>
 
     <div class="account-actions">
@@ -35,12 +34,123 @@
     </div>
 </section>
 
+<!-- PROFILE PICTURE -->
+
+<section class="section">
+    <div class="section-heading">
+        <h2>Profile Picture</h2>
+        <p>Choose a picture to personalize your BLYCESS account.</p>
+    </div>
+
+    <div class="profile-picture-section">
+        <img
+            id="profilePicture"
+            src="image/default-profile.png"
+            alt="Your profile picture"
+            class="profile-picture"
+        >
+
+        <form id="profilePictureForm">
+            <div class="form-group">
+                <label for="profilePictureInput">Choose a picture</label>
+                <input
+                    type="file"
+                    id="profilePictureInput"
+                    accept="image/jpeg,image/png,image/webp"
+                >
+            </div>
+
+            <button type="submit" class="primary-button">
+                Save Profile Picture
+            </button>
+
+            <button
+                type="button"
+                id="removeProfilePicture"
+                class="secondary-button"
+            >
+                Remove Picture
+            </button>
+
+            <p id="pictureMessage" role="status"></p>
+        </form>
+    </div>
+</section>
+
+<!-- PERSONAL INFORMATION -->
+
+<section class="section">
+    <div class="section-heading">
+        <h2>Personal Information</h2>
+        <p>Your BLYCESS account details.</p>
+    </div>
+
+    <div class="account-profile">
+        <p><strong>Full Name:</strong> <span id="displayName">Loading...</span></p>
+        <p><strong>Email:</strong> <span id="displayEmail">Loading...</span></p>
+        <p><strong>Phone:</strong> <span id="displayPhone">Loading...</span></p>
+        <p><strong>Joined:</strong> <span id="displayDate">Loading...</span></p>
+    </div>
+</section>
+
+<!-- EDIT PROFILE -->
+
+<section class="section">
+    <div class="section-heading">
+        <h2>Edit Profile</h2>
+        <p>Update your name and phone number.</p>
+    </div>
+
+    <form id="profileForm">
+        <div class="form-group">
+            <label for="editName">Full Name</label>
+            <input type="text" id="editName" maxlength="150" required>
+        </div>
+
+        <div class="form-group">
+            <label for="editPhone">Phone Number</label>
+            <input type="tel" id="editPhone" maxlength="30" required>
+        </div>
+
+        <button type="submit" class="primary-button">Save Changes</button>
+        <p id="profileMessage" role="status"></p>
+    </form>
+</section>
+
+<!-- CHANGE PASSWORD -->
+
+<section class="section">
+    <div class="section-heading">
+        <h2>Change Password</h2>
+        <p>Keep your account secure.</p>
+    </div>
+
+    <form id="passwordForm">
+        <div class="form-group">
+            <label for="currentPassword">Current Password</label>
+            <input type="password" id="currentPassword" required>
+        </div>
+
+        <div class="form-group">
+            <label for="newPassword">New Password</label>
+            <input type="password" id="newPassword" minlength="8" required>
+        </div>
+
+        <button type="submit" class="primary-button">Change Password</button>
+        <p id="passwordMessage" role="status"></p>
+    </form>
+</section>
+
+<!-- CUSTOMER PRODUCTS -->
+
 <section class="section">
     <div class="section-heading">
         <h2>My Advertised Products</h2>
+        <p>Your advertisements will appear here.</p>
     </div>
 
     <div class="product-grid" id="accountProducts"></div>
+    <p id="productsMessage"></p>
 </section>
 
 <footer class="footer">
@@ -50,6 +160,6 @@
     <p>© 2026 BLYCESS. All rights reserved.</p>
 </footer>
 
-<script src="js/script.js"></script>
+<script src="js/account.js"></script>
 </body>
 </html>

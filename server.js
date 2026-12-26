@@ -1,16 +1,14 @@
 
 require("dotenv").config();
 
-console.log(
-    "BLYCESS admin password loaded:",
-    Boolean(process.env.ADMIN_PASSWORD)
-);
 const express = require("express");
 const mysql = require("mysql2/promise");
 const cors = require("cors");
 const crypto = require("crypto");
 const path = require("path");
+const { promisify } = require("util");
 
+const scrypt = promisify(crypto.scrypt);
 const app = express();
 
 app.use(cors());
@@ -28,39 +26,509 @@ const pool = mysql.createPool({
 });
 
 const adminSessions = new Map();
+const userSessions = new Map();
 
-function getAdminToken(req) {
+const SESSION_DURATION = 8 * 60 * 60 * 1000;
+const MAX_PROFILE_IMAGE_SIZE = 1200 * 1024;
+
+// ------------------------------------------
+// PASSWORD SECURITY
+// ------------------------------------------
+
+async function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = await scrypt(password, salt, 64);
+    return `${salt}:${hash.toString("hex")}`;
+}
+
+async function verifyPassword(password, storedHash) {
+    const parts = storedHash.split(":");
+
+    if (parts.length !== 2) return false;
+
+    const [salt, originalHash] = parts;
+    const originalBuffer = Buffer.from(originalHash, "hex");
+
+    if (originalBuffer.length !== 64) return false;
+
+    const suppliedHash = await scrypt(password, salt, 64);
+
+    return crypto.timingSafeEqual(originalBuffer, suppliedHash);
+}
+
+// ------------------------------------------
+// SESSION HELPERS
+// ------------------------------------------
+
+function getToken(req) {
     const header = req.headers.authorization || "";
-    return header.startsWith("Bearer ") ? header.slice(7) : null;
+
+    return header.startsWith("Bearer ")
+        ? header.slice(7)
+        : null;
 }
 
 function requireAdmin(req, res, next) {
-    const token = getAdminToken(req);
+    const token = getToken(req);
     const expiry = token ? adminSessions.get(token) : null;
 
     if (!expiry || expiry < Date.now()) {
         if (token) adminSessions.delete(token);
-        return res.status(401).json({ message: "Admin login required." });
+
+        return res.status(401).json({
+            message: "Admin login required."
+        });
     }
 
     next();
 }
 
-// Database health check
+function requireUser(req, res, next) {
+    const token = getToken(req);
+    const session = token ? userSessions.get(token) : null;
+
+    if (!session || session.expiry < Date.now()) {
+        if (token) userSessions.delete(token);
+
+        return res.status(401).json({
+            message: "Please log in to continue."
+        });
+    }
+
+    req.userId = session.userId;
+    next();
+}
+
+// ------------------------------------------
+// PROFILE IMAGE VALIDATION
+// ------------------------------------------
+
+function validateProfileImage(imageData) {
+    if (typeof imageData !== "string") return false;
+
+    const match = imageData.match(
+        /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/
+    );
+
+    if (!match) return false;
+
+    const imageBuffer = Buffer.from(match[2], "base64");
+
+    if (
+        imageBuffer.length === 0 ||
+        imageBuffer.length > MAX_PROFILE_IMAGE_SIZE
+    ) {
+        return false;
+    }
+
+    const mime = match[1];
+
+    // Check the actual image file signature.
+    if (mime === "jpeg") {
+        return imageBuffer[0] === 0xFF &&
+            imageBuffer[1] === 0xD8 &&
+            imageBuffer[2] === 0xFF;
+    }
+
+    if (mime === "png") {
+        return imageBuffer.subarray(0, 8).equals(
+            Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+        );
+    }
+
+    if (mime === "webp") {
+        return imageBuffer.toString("ascii", 0, 4) === "RIFF" &&
+            imageBuffer.toString("ascii", 8, 12) === "WEBP";
+    }
+
+    return false;
+}
+
+// ------------------------------------------
+// HEALTH CHECK
+// ------------------------------------------
+
 app.get("/api/health", async (req, res) => {
     try {
         await pool.query("SELECT 1");
+
         res.json({
             message: "BLYCESS server is running.",
             database: "connected"
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: "Database connection failed." });
+
+        res.status(500).json({
+            message: "Database connection failed."
+        });
     }
 });
 
-// Submit a product for admin approval
+// ------------------------------------------
+// CUSTOMER REGISTRATION
+// ------------------------------------------
+
+app.post("/api/auth/register", async (req, res) => {
+    try {
+        const { name, email, phone, password } = req.body;
+
+        const fullName = typeof name === "string" ? name.trim() : "";
+        const cleanEmail = typeof email === "string"
+            ? email.trim().toLowerCase()
+            : "";
+        const cleanPhone = typeof phone === "string" ? phone.trim() : "";
+
+        if (
+            !fullName ||
+            fullName.length > 150 ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
+            cleanEmail.length > 255 ||
+            !cleanPhone ||
+            cleanPhone.length > 30 ||
+            typeof password !== "string" ||
+            password.length < 8 ||
+            password.length > 128
+        ) {
+            return res.status(400).json({
+                message: "Please provide valid details. Password must be at least 8 characters."
+            });
+        }
+
+        const passwordHash = await hashPassword(password);
+
+        const [result] = await pool.execute(
+            `INSERT INTO users
+            (full_name, email, phone, password_hash)
+            VALUES (?, ?, ?, ?)`,
+            [fullName, cleanEmail, cleanPhone, passwordHash]
+        );
+
+        const token = crypto.randomBytes(32).toString("hex");
+
+        userSessions.set(token, {
+            userId: result.insertId,
+            expiry: Date.now() + SESSION_DURATION
+        });
+
+        res.status(201).json({
+            message: "Your BLYCESS account has been created successfully.",
+            token,
+            user: {
+                id: result.insertId,
+                name: fullName,
+                email: cleanEmail,
+                phone: cleanPhone
+            }
+        });
+
+    } catch (error) {
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({
+                message: "An account with this email already exists."
+            });
+        }
+
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not create your account."
+        });
+    }
+});
+
+// ------------------------------------------
+// CUSTOMER LOGIN
+// ------------------------------------------
+
+app.post("/api/auth/login", async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        const cleanEmail = typeof email === "string"
+            ? email.trim().toLowerCase()
+            : "";
+
+        if (
+            !cleanEmail ||
+            typeof password !== "string" ||
+            !password
+        ) {
+            return res.status(400).json({
+                message: "Enter your email and password."
+            });
+        }
+
+        const [users] = await pool.execute(
+            `SELECT id, full_name, email, phone, password_hash
+             FROM users
+             WHERE email = ?
+             LIMIT 1`,
+            [cleanEmail]
+        );
+
+        if (users.length === 0) {
+            return res.status(401).json({
+                message: "Incorrect email or password."
+            });
+        }
+
+        const user = users[0];
+
+        const passwordMatches = await verifyPassword(
+            password,
+            user.password_hash
+        );
+
+        if (!passwordMatches) {
+            return res.status(401).json({
+                message: "Incorrect email or password."
+            });
+        }
+
+        const token = crypto.randomBytes(32).toString("hex");
+
+        userSessions.set(token, {
+            userId: user.id,
+            expiry: Date.now() + SESSION_DURATION
+        });
+
+        res.json({
+            message: "Login successful.",
+            token,
+            user: {
+                id: user.id,
+                name: user.full_name,
+                email: user.email,
+                phone: user.phone
+            }
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Login failed. Please try again."
+        });
+    }
+});
+
+// ------------------------------------------
+// CUSTOMER ACCOUNT DETAILS
+// ------------------------------------------
+
+app.get("/api/auth/me", requireUser, async (req, res) => {
+    try {
+        const [users] = await pool.execute(
+            `SELECT id, full_name, email, phone,
+                    created_at, profile_image
+             FROM users
+             WHERE id = ?
+             LIMIT 1`,
+            [req.userId]
+        );
+
+        if (users.length === 0) {
+            return res.status(404).json({
+                message: "Account not found."
+            });
+        }
+
+        const user = users[0];
+
+        res.json({
+            id: user.id,
+            name: user.full_name,
+            email: user.email,
+            phone: user.phone,
+            createdAt: user.created_at,
+            profileImage: user.profile_image
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not load account details."
+        });
+    }
+});
+
+// ------------------------------------------
+// UPLOAD OR REPLACE PROFILE PICTURE
+// ------------------------------------------
+
+app.put("/api/auth/profile-picture", requireUser, async (req, res) => {
+    try {
+        const { imageData } = req.body;
+
+        if (!validateProfileImage(imageData)) {
+            return res.status(400).json({
+                message: "Invalid image. Use a JPEG, PNG or WebP image under 1.2 MB."
+            });
+        }
+
+        await pool.execute(
+            "UPDATE users SET profile_image = ? WHERE id = ?",
+            [imageData, req.userId]
+        );
+
+        res.json({
+            message: "Your profile picture has been saved successfully."
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not save your profile picture."
+        });
+    }
+});
+
+// ------------------------------------------
+// REMOVE PROFILE PICTURE
+// ------------------------------------------
+
+app.delete("/api/auth/profile-picture", requireUser, async (req, res) => {
+    try {
+        await pool.execute(
+            "UPDATE users SET profile_image = NULL WHERE id = ?",
+            [req.userId]
+        );
+
+        res.json({
+            message: "Your profile picture has been removed."
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not remove your profile picture."
+        });
+    }
+});
+
+// ------------------------------------------
+// UPDATE CUSTOMER PROFILE
+// ------------------------------------------
+
+app.put("/api/auth/profile", requireUser, async (req, res) => {
+    try {
+        const { name, phone } = req.body;
+
+        const fullName = typeof name === "string" ? name.trim() : "";
+        const cleanPhone = typeof phone === "string" ? phone.trim() : "";
+
+        if (
+            !fullName ||
+            fullName.length > 150 ||
+            !cleanPhone ||
+            cleanPhone.length > 30
+        ) {
+            return res.status(400).json({
+                message: "Please enter a valid name and phone number."
+            });
+        }
+
+        await pool.execute(
+            "UPDATE users SET full_name = ?, phone = ? WHERE id = ?",
+            [fullName, cleanPhone, req.userId]
+        );
+
+        res.json({
+            message: "Your profile has been updated successfully."
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not update your profile."
+        });
+    }
+});
+
+// ------------------------------------------
+// CHANGE CUSTOMER PASSWORD
+// ------------------------------------------
+
+app.post("/api/auth/change-password", requireUser, async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+
+        if (
+            typeof currentPassword !== "string" ||
+            typeof newPassword !== "string" ||
+            newPassword.length < 8 ||
+            newPassword.length > 128
+        ) {
+            return res.status(400).json({
+                message: "Your new password must contain at least 8 characters."
+            });
+        }
+
+        const [users] = await pool.execute(
+            "SELECT password_hash FROM users WHERE id = ? LIMIT 1",
+            [req.userId]
+        );
+
+        if (users.length === 0) {
+            return res.status(404).json({
+                message: "Account not found."
+            });
+        }
+
+        const matches = await verifyPassword(
+            currentPassword,
+            users[0].password_hash
+        );
+
+        if (!matches) {
+            return res.status(401).json({
+                message: "Your current password is incorrect."
+            });
+        }
+
+        const newHash = await hashPassword(newPassword);
+
+        await pool.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            [newHash, req.userId]
+        );
+
+        res.json({
+            message: "Your password has been changed successfully."
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not change your password."
+        });
+    }
+});
+
+// ------------------------------------------
+// CUSTOMER LOGOUT
+// ------------------------------------------
+
+app.post("/api/auth/logout", requireUser, (req, res) => {
+    const token = getToken(req);
+
+    if (token) userSessions.delete(token);
+
+    res.json({
+        message: "You have been logged out."
+    });
+});
+
+// ------------------------------------------
+// SUBMIT PRODUCT
+// ------------------------------------------
+
 app.post("/api/products", async (req, res) => {
     try {
         const {
@@ -115,13 +583,20 @@ app.post("/api/products", async (req, res) => {
             message: "Product submitted for admin approval.",
             productId: result.insertId
         });
+
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: "Could not submit product." });
+
+        res.status(500).json({
+            message: "Could not submit product."
+        });
     }
 });
 
-// Public marketplace: approved products only
+// ------------------------------------------
+// PUBLIC MARKETPLACE
+// ------------------------------------------
+
 app.get("/api/products", async (req, res) => {
     try {
         const [products] = await pool.execute(
@@ -133,19 +608,21 @@ app.get("/api/products", async (req, res) => {
         );
 
         res.json(products);
+
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: "Could not load products." });
+
+        res.status(500).json({
+            message: "Could not load products."
+        });
     }
 });
 
-// Admin login
+// ------------------------------------------
+// ADMIN LOGIN
+// ------------------------------------------
+
 app.post("/api/admin/login", (req, res) => {
-    console.log("ADMIN LOGIN DIAGNOSTIC:", {
-    bodyReceived: Boolean(req.body),
-    passwordReceived: typeof req.body?.password === "string",
-    passwordConfigured: Boolean(process.env.ADMIN_PASSWORD)
-});
     const suppliedPassword = req.body?.password;
     const expectedPassword = process.env.ADMIN_PASSWORD;
 
@@ -154,7 +631,9 @@ app.post("/api/admin/login", (req, res) => {
         typeof expectedPassword !== "string" ||
         !expectedPassword
     ) {
-        return res.status(400).json({ message: "Admin login is not configured." });
+        return res.status(400).json({
+            message: "Admin login is not configured."
+        });
     }
 
     const supplied = Buffer.from(suppliedPassword);
@@ -164,12 +643,14 @@ app.post("/api/admin/login", (req, res) => {
         supplied.length !== expected.length ||
         !crypto.timingSafeEqual(supplied, expected)
     ) {
-        return res.status(401).json({ message: "Incorrect admin password." });
+        return res.status(401).json({
+            message: "Incorrect admin password."
+        });
     }
 
     const token = crypto.randomBytes(32).toString("hex");
 
-    adminSessions.set(token, Date.now() + 8 * 60 * 60 * 1000);
+    adminSessions.set(token, Date.now() + SESSION_DURATION);
 
     res.json({
         message: "Admin login successful.",
@@ -177,7 +658,10 @@ app.post("/api/admin/login", (req, res) => {
     });
 });
 
-// Admin: view products
+// ------------------------------------------
+// ADMIN VIEW PRODUCTS
+// ------------------------------------------
+
 app.get("/api/admin/products", requireAdmin, async (req, res) => {
     try {
         const status = req.query.status;
@@ -190,25 +674,37 @@ app.get("/api/admin/products", requireAdmin, async (req, res) => {
         }
 
         const [products] = await pool.execute(sql, params);
+
         res.json(products);
+
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: "Could not load admin products." });
+
+        res.status(500).json({
+            message: "Could not load admin products."
+        });
     }
 });
 
-// Admin: approve or reject products
+// ------------------------------------------
+// ADMIN APPROVE OR REJECT PRODUCTS
+// ------------------------------------------
+
 app.patch("/api/admin/products/:id/status", requireAdmin, async (req, res) => {
     try {
         const id = Number(req.params.id);
         const { status } = req.body;
 
         if (!Number.isInteger(id) || id <= 0) {
-            return res.status(400).json({ message: "Invalid product ID." });
+            return res.status(400).json({
+                message: "Invalid product ID."
+            });
         }
 
         if (!["approved", "rejected"].includes(status)) {
-            return res.status(400).json({ message: "Invalid product status." });
+            return res.status(400).json({
+                message: "Invalid product status."
+            });
         }
 
         const [result] = await pool.execute(
@@ -217,17 +713,28 @@ app.patch("/api/admin/products/:id/status", requireAdmin, async (req, res) => {
         );
 
         if (result.affectedRows === 0) {
-            return res.status(404).json({ message: "Product not found." });
+            return res.status(404).json({
+                message: "Product not found."
+            });
         }
 
-        res.json({ message: `Product ${status} successfully.` });
+        res.json({
+            message: `Product ${status} successfully.`
+        });
+
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: "Could not update product." });
+
+        res.status(500).json({
+            message: "Could not update product."
+        });
     }
 });
 
-// Prevent direct access to private project files
+// ------------------------------------------
+// PROTECT PRIVATE PROJECT FILES
+// ------------------------------------------
+
 app.use((req, res, next) => {
     const blocked = [
         "/.git",
@@ -238,14 +745,19 @@ app.use((req, res, next) => {
         "/package-lock.json"
     ];
 
-    if (blocked.some(item => req.path === item || req.path.startsWith(item + "/"))) {
+    if (blocked.some(item =>
+        req.path === item || req.path.startsWith(item + "/")
+    )) {
         return res.status(404).send("Not found");
     }
 
     next();
 });
 
-// Serve the website files
+// ------------------------------------------
+// SERVE WEBSITE
+// ------------------------------------------
+
 app.use(express.static(path.join(__dirname)));
 
 async function startServer() {
@@ -258,6 +770,7 @@ async function startServer() {
             console.log(`Local: http://localhost:${PORT}`);
             console.log("--------------------------------");
         });
+
     } catch (error) {
         console.error("Could not connect to MariaDB.");
         console.error(error.message);
