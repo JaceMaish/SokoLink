@@ -1,293 +1,388 @@
-const STORAGE_KEY = "sokolink_products";
 
-const sampleProducts = [
-    {
-        id: "sample-1",
-        name: "Samsung Smartphone",
-        price: 18000,
-        category: "Electronics",
-        description: "A smartphone in good condition.",
-        location: "Nairobi",
-        phone: "254700000000",
-        image: "https://placehold.co/600x400?text=Samsung+Phone"
-    },
-    {
-        id: "sample-2",
-        name: "Casual Sneakers",
-        price: 2500,
-        category: "Fashion",
-        description: "Comfortable everyday sneakers.",
-        location: "Nairobi",
-        phone: "254700000000",
-        image: "https://placehold.co/600x400?text=Sneakers"
-    },
-    {
-        id: "sample-3",
-        name: "Modern Sofa",
-        price: 22000,
-        category: "Furniture",
-        description: "A comfortable sofa for your home.",
-        location: "Meru",
-        phone: "254700000000",
-        image: "https://placehold.co/600x400?text=Sofa"
-    }
-];
+// ==========================================
+// SOKOLINK - MAIN JAVASCRIPT
+// ==========================================
 
+// Get products from browser storage
 function getProducts() {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    let products = JSON.parse(localStorage.getItem("sokolink_products")) || [];
 
-    if (saved === null) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleProducts));
-        return sampleProducts;
+    // Keep older products compatible
+    let changed = false;
+
+    products = products.map(product => {
+        if (!product.status) {
+            product.status = "approved";
+            changed = true;
+        }
+        return product;
+    });
+
+    if (changed) {
+        saveProducts(products);
     }
 
-    try {
-        return JSON.parse(saved);
-    } catch {
-        return sampleProducts;
-    }
+    return products;
 }
 
+// Save products
 function saveProducts(products) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+    localStorage.setItem("sokolink_products", JSON.stringify(products));
 }
 
+// Format prices
 function formatPrice(price) {
     return "KSh " + Number(price).toLocaleString("en-KE");
 }
 
-function displayProducts(products, containerId = "productGrid") {
-    const container = document.getElementById(containerId);
+// Create a product card safely
+function createProductCard(product) {
+    const card = document.createElement("div");
+    card.className = "product-card";
 
-    if (!container) return;
-
-    container.replaceChildren();
-
-    if (products.length === 0) {
-        const message = document.createElement("p");
-        message.className = "empty-message";
-        message.textContent = "No products found. Try another search.";
-        container.appendChild(message);
-        return;
+    if (product.image) {
+        const image = document.createElement("img");
+        image.src = product.image;
+        image.alt = product.name || "Product";
+        image.className = "product-image";
+        card.appendChild(image);
     }
 
-    products.forEach(product => {
-        const card = document.createElement("article");
-        card.className = "product-card";
+    const details = document.createElement("div");
+    details.className = "product-details";
 
-        const image = document.createElement("img");
-        image.className = "product-image";
-        image.src = product.image || "https://placehold.co/600x400?text=Product";
-        image.alt = product.name;
-        image.onerror = () => {
-            image.src = "https://placehold.co/600x400?text=Product";
-        };
+    const name = document.createElement("h3");
+    name.textContent = product.name || "Unnamed product";
 
-        const info = document.createElement("div");
-        info.className = "product-info";
+    const price = document.createElement("p");
+    price.className = "product-price";
+    price.textContent = formatPrice(product.price);
 
-        const name = document.createElement("h3");
-        name.textContent = product.name;
+    const location = document.createElement("p");
+    location.textContent = "Location: " + (product.location || "Not specified");
 
-        const category = document.createElement("p");
-        category.className = "product-category";
-        category.textContent = product.category;
+    const category = document.createElement("p");
+    category.textContent = "Category: " + (product.category || "Other");
 
-        const price = document.createElement("p");
-        price.className = "product-price";
-        price.textContent = formatPrice(product.price);
+    const description = document.createElement("p");
+    description.textContent = product.description || "";
 
-        const description = document.createElement("p");
-        description.className = "product-description";
-        description.textContent = product.description || "";
+    const contact = document.createElement("a");
+    contact.textContent = "Contact Seller on WhatsApp";
+    contact.className = "whatsapp-button";
+    contact.target = "_blank";
+    contact.rel = "noopener noreferrer";
 
-        const location = document.createElement("p");
-        location.className = "product-location";
-        location.textContent = "Location: " + (product.location || "Not specified");
+    const phone = String(product.phone || "").replace(/\D/g, "");
 
-        const whatsapp = document.createElement("a");
-        whatsapp.className = "whatsapp-button";
-        whatsapp.textContent = "Contact Seller on WhatsApp";
+    if (/^254\d{9}$/.test(phone)) {
+        contact.href =
+            "https://wa.me/" + phone +
+            "?text=" + encodeURIComponent(
+                "Hello, I am interested in " + (product.name || "your product")
+            );
+    } else {
+        contact.textContent = "Seller contact unavailable";
+        contact.removeAttribute("href");
+    }
 
-        const phone = String(product.phone || "").replace(/\D/g, "");
-        const message = encodeURIComponent(
-            "Hello, I am interested in your product: " + product.name
-        );
+    details.append(name, price, location, category, description, contact);
+    card.appendChild(details);
 
-        if (/^254\d{9}$/.test(phone)) {
-            whatsapp.href = `https://wa.me/${phone}?text=${message}`;
-            whatsapp.target = "_blank";
-            whatsapp.rel = "noopener noreferrer";
-        } else {
-            whatsapp.href = "#";
-            whatsapp.textContent = "Seller contact unavailable";
+    return card;
+}
+
+// Display approved products
+function displayProducts(products) {
+    const containers = [
+        document.getElementById("productList"),
+        document.getElementById("productsContainer"),
+        document.getElementById("featuredProducts")
+    ].filter(Boolean);
+
+    containers.forEach(container => {
+        container.innerHTML = "";
+
+        if (products.length === 0) {
+            container.textContent = "No approved products available yet.";
+            return;
         }
 
-        info.append(name, category, price, description, location, whatsapp);
-        card.append(image, info);
-        container.appendChild(card);
+        products.forEach(product => {
+            container.appendChild(createProductCard(product));
+        });
     });
 }
 
-function searchProducts() {
-    const searchInput = document.getElementById("searchInput");
-    if (!searchInput) return;
+// Marketplace and homepage
+function setupProductPage() {
+    const approved = getProducts().filter(
+        product => product.status === "approved"
+    );
 
-    const searchTerm = searchInput.value.toLowerCase().trim();
+    displayProducts(approved);
+}
+
+// Search products
+function searchProducts() {
+    const input = document.getElementById("searchInput");
+    if (!input) return;
+
+    const search = input.value.toLowerCase();
 
     const filtered = getProducts().filter(product =>
-        product.name.toLowerCase().includes(searchTerm) ||
-        product.category.toLowerCase().includes(searchTerm) ||
-        (product.location || "").toLowerCase().includes(searchTerm)
+        product.status === "approved" &&
+        (
+            (product.name || "").toLowerCase().includes(search) ||
+            (product.category || "").toLowerCase().includes(search) ||
+            (product.location || "").toLowerCase().includes(search)
+        )
     );
 
     displayProducts(filtered);
 }
 
+// Filter by category
 function filterCategory(category) {
-    const filtered = category === "All Items"
-        ? getProducts()
-        : getProducts().filter(product => product.category === category);
+    const filtered = getProducts().filter(product =>
+        product.status === "approved" &&
+        (
+            category === "All" ||
+            (product.category || "").toLowerCase() === category.toLowerCase()
+        )
+    );
 
     displayProducts(filtered);
-
-    document.querySelectorAll(".category-button").forEach(button => {
-        button.classList.toggle(
-            "active",
-            button.dataset.category === category
-        );
-    });
 }
 
-function setupProductPage() {
-    const grid = document.getElementById("productGrid");
-    if (!grid) return;
-
-    displayProducts(getProducts());
-
-    document.querySelectorAll(".category-button").forEach(button => {
-        button.addEventListener("click", () => {
-            filterCategory(button.dataset.category);
-        });
-    });
-
-    const searchInput = document.getElementById("searchInput");
-
-    if (searchInput) {
-        searchInput.addEventListener("input", searchProducts);
-    }
-}
-
+// Product advertisement form
 function setupSellForm() {
-    const form = document.getElementById("advertForm");
+    const form = document.getElementById("sellForm");
     if (!form) return;
 
     const imageInput = document.getElementById("productImage");
     const preview = document.getElementById("imagePreview");
-    const messageBox = document.getElementById("formMessage");
+    const message = document.getElementById("formMessage");
 
-    imageInput.addEventListener("change", () => {
-        const file = imageInput.files[0];
+    let imageData = "";
 
-        if (!file) {
-            preview.style.display = "none";
-            return;
-        }
+    if (imageInput && preview) {
+        imageInput.addEventListener("change", function () {
+            const file = this.files[0];
 
-        if (!file.type.startsWith("image/")) {
-            alert("Please choose an image file.");
-            imageInput.value = "";
-            return;
-        }
+            imageData = "";
+            preview.innerHTML = "";
 
-        if (file.size > 1024 * 1024) {
-            alert("Please choose an image smaller than 1 MB for this demo.");
-            imageInput.value = "";
-            preview.style.display = "none";
-            return;
-        }
+            if (!file) return;
 
-        const reader = new FileReader();
-
-        reader.onload = () => {
-            preview.src = reader.result;
-            preview.style.display = "block";
-        };
-
-        reader.readAsDataURL(file);
-    });
-
-    form.addEventListener("submit", event => {
-        event.preventDefault();
-
-        const file = imageInput.files[0];
-
-        if (!file) {
-            showFormMessage(messageBox, "Please choose a product image.", true);
-            return;
-        }
-
-        const reader = new FileReader();
-
-        reader.onload = () => {
-            const product = {
-                id: Date.now().toString(),
-                name: document.getElementById("productName").value.trim(),
-                price: Number(document.getElementById("productPrice").value),
-                category: document.getElementById("productCategory").value,
-                description: document.getElementById("productDescription").value.trim(),
-                location: document.getElementById("productLocation").value.trim(),
-                phone: document.getElementById("sellerPhone").value.trim(),
-                image: reader.result
-            };
-
-            if (
-                !product.name ||
-                !product.price ||
-                product.price <= 0 ||
-                !product.category ||
-                !product.phone
-            ) {
-                showFormMessage(messageBox, "Please complete all required fields.", true);
+            if (!file.type.startsWith("image/")) {
+                alert("Please select an image file.");
+                this.value = "";
                 return;
             }
 
-            const products = getProducts();
-            products.unshift(product);
-
-            try {
-                saveProducts(products);
-                form.reset();
-                preview.style.display = "none";
-                showFormMessage(messageBox, "Your product has been advertised successfully!");
-            } catch (error) {
-                showFormMessage(
-                    messageBox,
-                    "Your image may be too large for browser storage. Try a smaller image.",
-                    true
-                );
+            if (file.size > 1024 * 1024) {
+                alert("Please choose an image smaller than 1 MB.");
+                this.value = "";
+                return;
             }
+
+            const reader = new FileReader();
+
+            reader.onload = function (event) {
+                imageData = event.target.result;
+
+                const img = document.createElement("img");
+                img.src = imageData;
+                img.alt = "Product preview";
+                img.style.maxWidth = "200px";
+
+                preview.appendChild(img);
+            };
+
+            reader.readAsDataURL(file);
+        });
+    }
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const name = document.getElementById("productName")?.value.trim();
+        const price = document.getElementById("productPrice")?.value;
+        const category = document.getElementById("productCategory")?.value;
+        const description = document.getElementById("productDescription")?.value.trim();
+        const location = document.getElementById("productLocation")?.value.trim();
+        const phone = document.getElementById("sellerPhone")?.value.trim();
+
+        if (!name || !price || !category || !description || !location || !phone) {
+            if (message) message.textContent = "Please complete all required fields.";
+            return;
+        }
+
+        if (!/^254\d{9}$/.test(phone.replace(/\D/g, ""))) {
+            if (message) message.textContent =
+                "Enter a valid Kenyan number, for example 254712345678.";
+            return;
+        }
+
+        const products = getProducts();
+
+        const newProduct = {
+            id: Date.now().toString(),
+            name,
+            price: Number(price),
+            category,
+            description,
+            location,
+            phone: phone.replace(/\D/g, ""),
+            image: imageData,
+            status: "pending",
+            date: new Date().toISOString()
         };
 
-        reader.readAsDataURL(file);
+        products.push(newProduct);
+        saveProducts(products);
+
+        form.reset();
+        imageData = "";
+
+        if (preview) preview.innerHTML = "";
+
+        if (message) {
+            message.textContent =
+                "Your advert has been submitted! It is waiting for admin approval.";
+        }
     });
 }
 
-function showFormMessage(element, message, isError = false) {
-    element.textContent = message;
-    element.className = isError ? "form-message error" : "form-message";
-    element.style.display = "block";
-}
-
+// Account page
 function setupAccountPage() {
     const container = document.getElementById("accountProducts");
     if (!container) return;
 
-    displayProducts(getProducts(), "accountProducts");
+    container.innerHTML = "";
+
+    const products = getProducts();
+
+    if (products.length === 0) {
+        container.textContent = "You have not advertised any products yet.";
+        return;
+    }
+
+    products.forEach(product => {
+        const card = createProductCard(product);
+
+        const status = document.createElement("p");
+        status.textContent = "Status: " + product.status;
+        status.className = "product-status";
+
+        card.appendChild(status);
+        container.appendChild(card);
+    });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+// Admin dashboard
+function setupAdminPage() {
+    if (!document.getElementById("pendingProducts")) return;
+
+    renderAdminProducts();
+}
+
+// Change product status
+function updateProductStatus(id, status) {
+    const products = getProducts();
+
+    const updated = products.map(product => {
+        if (product.id === id) {
+            return { ...product, status };
+        }
+        return product;
+    });
+
+    saveProducts(updated);
+    renderAdminProducts();
+}
+
+// Render admin dashboard
+function renderAdminProducts() {
+    const products = getProducts();
+
+    const pending = products.filter(p => p.status === "pending");
+    const reviewed = products.filter(
+        p => p.status === "approved" || p.status === "rejected"
+    );
+
+    const totalCount = document.getElementById("totalCount");
+    const pendingCount = document.getElementById("pendingCount");
+    const approvedCount = document.getElementById("approvedCount");
+    const rejectedCount = document.getElementById("rejectedCount");
+
+    if (totalCount) totalCount.textContent = products.length;
+    if (pendingCount) pendingCount.textContent = pending.length;
+    if (approvedCount) {
+        approvedCount.textContent =
+            products.filter(p => p.status === "approved").length;
+    }
+    if (rejectedCount) {
+        rejectedCount.textContent =
+            products.filter(p => p.status === "rejected").length;
+    }
+
+    const pendingContainer = document.getElementById("pendingProducts");
+    const reviewedContainer = document.getElementById("reviewedProducts");
+
+    if (pendingContainer) {
+        pendingContainer.innerHTML = "";
+
+        if (pending.length === 0) {
+            pendingContainer.textContent = "No adverts are waiting for approval.";
+        }
+
+        pending.forEach(product => {
+            const card = createProductCard(product);
+
+            const approve = document.createElement("button");
+            approve.textContent = "Approve";
+            approve.className = "approve-button";
+            approve.addEventListener("click", () => {
+                updateProductStatus(product.id, "approved");
+            });
+
+            const reject = document.createElement("button");
+            reject.textContent = "Reject";
+            reject.className = "reject-button";
+            reject.addEventListener("click", () => {
+                updateProductStatus(product.id, "rejected");
+            });
+
+            card.append(approve, reject);
+            pendingContainer.appendChild(card);
+        });
+    }
+
+    if (reviewedContainer) {
+        reviewedContainer.innerHTML = "";
+
+        if (reviewed.length === 0) {
+            reviewedContainer.textContent = "No reviewed adverts yet.";
+        }
+
+        reviewed.forEach(product => {
+            const card = createProductCard(product);
+
+            const status = document.createElement("p");
+            status.textContent = "Status: " + product.status;
+
+            card.appendChild(status);
+            reviewedContainer.appendChild(card);
+        });
+    }
+}
+
+// Start page features
+document.addEventListener("DOMContentLoaded", function () {
     setupProductPage();
     setupSellForm();
     setupAccountPage();
+    setupAdminPage();
 });

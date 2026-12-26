@@ -1,60 +1,60 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SokoLink | Marketplace</title>
+    <title>Marketplace | SokoLink</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-<header class="navbar">
-    <a href="index.html" class="logo">Soko<span>Link</span></a>
-
-    <nav class="nav-links">
-        <a href="index.html">Home</a>
-        <a href="marketplace.html">Marketplace</a>
-        <a href="sell.html">Sell Product</a>
-        <a href="register.html">Register</a>
-        <a href="login.html">Login</a>
-        <a href="account.html">My Account</a>
+    <nav class="navbar">
+        <div class="logo">SokoLink</div>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="marketplace.html">Marketplace</a>
+            <a href="sell.html">Sell</a>
+            <a href="account.html">My Account</a>
+            <a href="login.html">Login</a>
+        </div>
     </nav>
-</header>
 
-<section class="hero">
-    <h1>SokoLink Marketplace</h1>
-    <p>Browse products and find something you need.</p>
+    <main class="marketplace-section">
+        <h1>Explore Our Marketplace</h1>
+        <p>Discover products advertised by sellers.</p>
 
-    <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Search products...">
-        <button onclick="searchProducts()">Search</button>
-    </div>
-</section>
+        <div class="search-container">
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="Search products..."
+            >
+            <button type="button" onclick="searchProducts()">
+                Search
+            </button>
+        </div>
 
-<section class="section">
-    <div class="section-heading">
-        <h2>All Available Products</h2>
-        <p>Choose a category or search for a product.</p>
-    </div>
+        <div class="categories">
+            <button onclick="filterCategory('All')">All</button>
+            <button onclick="filterCategory('Electronics')">Electronics</button>
+            <button onclick="filterCategory('Fashion')">Fashion</button>
+            <button onclick="filterCategory('Furniture')">Furniture</button>
+            <button onclick="filterCategory('Vehicles')">Vehicles</button>
+            <button onclick="filterCategory('Other')">Other</button>
+        </div>
 
-    <div class="category-list">
-        <button class="category-button active" data-category="All Items">All Items</button>
-        <button class="category-button" data-category="Electronics">Electronics</button>
-        <button class="category-button" data-category="Fashion">Fashion</button>
-        <button class="category-button" data-category="Furniture">Furniture</button>
-        <button class="category-button" data-category="Vehicles">Vehicles</button>
-        <button class="category-button" data-category="Other">Other</button>
-    </div>
+        <section id="productList" class="product-grid">
+            <p>Loading products...</p>
+        </section>
+    </main>
 
-    <div class="product-grid" id="productGrid"></div>
-</section>
+    <footer class="footer">
+        <h2>SokoLink</h2>
+        <p>Your marketplace for buying and selling.</p>
+    </footer>
 
-<footer class="footer">
-    <h2>SokoLink</h2>
-    <p>Your marketplace for buying and selling.</p>
-    <p>© 2026 SokoLink. All rights reserved.</p>
-</footer>
+    <script src="js/script.js"></script>
 
-<script src="js/script.js"></script>
 </body>
 </html>

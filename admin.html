@@ -1,0 +1,71 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SokoLink | Admin Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="navbar">
+    <a href="index.html" class="logo">Soko<span>Link</span></a>
+
+    <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="marketplace.html">Marketplace</a>
+        <a href="admin.html">Admin Dashboard</a>
+    </nav>
+</header>
+
+<main class="section">
+    <div class="section-heading">
+        <h1>Admin Dashboard</h1>
+        <p>Review and manage product advertisements.</p>
+    </div>
+
+    <div class="product-grid">
+        <div class="product-card product-info">
+            <h3>Total Products</h3>
+            <p class="product-price" id="totalCount">0</p>
+        </div>
+
+        <div class="product-card product-info">
+            <h3>Pending</h3>
+            <p class="product-price" id="pendingCount">0</p>
+        </div>
+
+        <div class="product-card product-info">
+            <h3>Approved</h3>
+            <p class="product-price" id="approvedCount">0</p>
+        </div>
+
+        <div class="product-card product-info">
+            <h3>Rejected</h3>
+            <p class="product-price" id="rejectedCount">0</p>
+        </div>
+    </div>
+
+    <div class="section-heading" style="margin-top: 45px;">
+        <h2>Pending Advertisements</h2>
+        <p>Review products before they appear in the marketplace.</p>
+    </div>
+
+    <div id="pendingProducts" class="product-grid"></div>
+
+    <div class="section-heading" style="margin-top: 45px;">
+        <h2>Reviewed Advertisements</h2>
+    </div>
+
+    <div id="reviewedProducts" class="product-grid"></div>
+</main>
+
+<footer class="footer">
+    <h2>SokoLink Admin</h2>
+    <p>Local demonstration dashboard.</p>
+</footer>
+
+<script src="js/script.js"></script>
+</body>
+</html>

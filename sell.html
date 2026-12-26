@@ -1,92 +1,96 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SokoLink | Advertise Product</title>
+    <title>Sell a Product | SokoLink</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-<header class="navbar">
-    <a href="index.html" class="logo">Soko<span>Link</span></a>
-
-    <nav class="nav-links">
-        <a href="index.html">Home</a>
-        <a href="marketplace.html">Marketplace</a>
-        <a href="sell.html">Sell Product</a>
-        <a href="register.html">Register</a>
-        <a href="login.html">Login</a>
-        <a href="account.html">My Account</a>
+    <nav class="navbar">
+        <div class="logo">SokoLink</div>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="marketplace.html">Marketplace</a>
+            <a href="sell.html">Sell</a>
+            <a href="account.html">My Account</a>
+            <a href="login.html">Login</a>
+        </div>
     </nav>
-</header>
 
-<main class="form-section">
-    <h1>Advertise Your Product</h1>
-    <p>Enter your product details below.</p>
+    <main class="form-section">
+        <h1>Advertise Your Product</h1>
+        <p>Enter your product details below.</p>
 
-    <form id="advertForm">
+        <form id="sellForm">
 
-        <div class="form-group">
-            <label for="productName">Product Name *</label>
-            <input type="text" id="productName" required
-                   placeholder="Example: Samsung Galaxy A17">
-        </div>
+            <div class="form-group">
+                <label for="productName">Product Name *</label>
+                <input type="text" id="productName"
+                    placeholder="Example: Samsung Galaxy A17" required>
+            </div>
 
-        <div class="form-group">
-            <label for="productPrice">Price in KSh *</label>
-            <input type="number" id="productPrice" min="1" required
-                   placeholder="Example: 15000">
-        </div>
+            <div class="form-group">
+                <label for="productPrice">Price in KSh *</label>
+                <input type="number" id="productPrice"
+                    min="1" placeholder="Example: 15000" required>
+            </div>
 
-        <div class="form-group">
-            <label for="productCategory">Category *</label>
-            <select id="productCategory" required>
-                <option value="">Select a category</option>
-                <option value="Electronics">Electronics</option>
-                <option value="Fashion">Fashion</option>
-                <option value="Furniture">Furniture</option>
-                <option value="Vehicles">Vehicles</option>
-                <option value="Other">Other</option>
-            </select>
-        </div>
+            <div class="form-group">
+                <label for="productCategory">Category *</label>
+                <select id="productCategory" required>
+                    <option value="">Select a category</option>
+                    <option value="Electronics">Electronics</option>
+                    <option value="Fashion">Fashion</option>
+                    <option value="Furniture">Furniture</option>
+                    <option value="Vehicles">Vehicles</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
 
-        <div class="form-group">
-            <label for="productDescription">Product Description</label>
-            <textarea id="productDescription"
-                      placeholder="Describe your product..."></textarea>
-        </div>
+            <div class="form-group">
+                <label for="productDescription">Product Description *</label>
+                <textarea id="productDescription"
+                    placeholder="Describe your product..." required></textarea>
+            </div>
 
-        <div class="form-group">
-            <label for="productLocation">Your Location *</label>
-            <input type="text" id="productLocation" required
-                   placeholder="Example: Nairobi">
-        </div>
+            <div class="form-group">
+                <label for="productLocation">Your Location *</label>
+                <input type="text" id="productLocation"
+                    placeholder="Example: Nairobi" required>
+            </div>
 
-        <div class="form-group">
-            <label for="sellerPhone">WhatsApp Number *</label>
-            <input type="tel" id="sellerPhone" required
-                   placeholder="Example: 254712345678">
-            <small>Use the format 254 followed by your 9-digit number.</small>
-        </div>
+            <div class="form-group">
+                <label for="sellerPhone">WhatsApp Number *</label>
+                <input type="tel" id="sellerPhone"
+                    placeholder="Example: 254712345678" required>
+                <small>Use 254 followed by your 9-digit number.</small>
+            </div>
 
-        <div class="form-group">
-            <label for="productImage">Product Image *</label>
-            <input type="file" id="productImage" accept="image/*" required>
-            <img id="imagePreview" class="preview-image" alt="Product preview">
-        </div>
+            <div class="form-group">
+                <label for="productImage">Product Image *</label>
+                <input type="file" id="productImage"
+                    accept="image/*" required>
+                <div id="imagePreview" class="preview-image"></div>
+            </div>
 
-        <button type="submit" class="full-button">Publish Product</button>
+            <button type="submit" class="full-button">
+                Publish Product
+            </button>
 
-        <div id="formMessage" class="form-message" role="status"></div>
-    </form>
-</main>
+            <div id="formMessage" class="form-message" role="status"></div>
 
-<footer class="footer">
-    <h2>SokoLink</h2>
-    <p>Your marketplace for buying and selling.</p>
-</footer>
+        </form>
+    </main>
 
-<script src="js/script.js"></script>
+    <footer class="footer">
+        <h2>SokoLink</h2>
+        <p>Your marketplace for buying and selling.</p>
+    </footer>
+
+    <script src="js/script.js"></script>
+
 </body>
 </html>
