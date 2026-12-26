@@ -1,0 +1,259 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>BLYCESS | Admin Login</title>
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <style>
+        .admin-login-wrapper {
+            min-height: 85vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 25px 15px;
+        }
+
+        .admin-login-card {
+            width: 100%;
+            max-width: 420px;
+            padding: 35px 25px;
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.12);
+        }
+
+        .admin-login-card h2 {
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        .admin-subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 28px;
+        }
+
+        .admin-login-card label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .password-wrapper {
+            position: relative;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .password-wrapper input {
+            width: 100%;
+            padding: 14px 50px 14px 12px;
+            border: 1px solid #ccc;
+            border-radius: 7px;
+            box-sizing: border-box;
+            font-size: 15px;
+        }
+
+        .password-toggle {
+    position: absolute;
+    right: 10px;
+    top: 0;
+    width: 42px;
+    height: 100%;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+}
+        .admin-submit {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 7px;
+            background: #222;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .admin-submit:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        #adminMessage {
+            text-align: center;
+            margin-top: 18px;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+        }
+
+        .admin-back {
+            display: block;
+            text-align: center;
+            margin-top: 22px;
+            color: #555;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main class="admin-login-wrapper">
+
+        <section class="admin-login-card">
+
+            <h2>BLYCESS Admin</h2>
+
+            <p class="admin-subtitle">
+                Private administrator access
+            </p>
+
+            <form id="adminLoginForm">
+
+                <label for="adminPassword">
+                    Admin Password
+                </label>
+
+                <div class="password-wrapper">
+
+                    <input
+                        type="password"
+                        id="adminPassword"
+                        placeholder="Enter your admin password"
+                        autocomplete="current-password"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        id="togglePassword"
+                        aria-label="Show password"
+                        aria-pressed="false"
+                    >
+                        👁
+                    </button>
+
+                </div>
+
+                <button
+                    type="submit"
+                    class="admin-submit"
+                    id="loginButton"
+                >
+                    Login to Dashboard
+                </button>
+
+            </form>
+
+            <div id="adminMessage" role="status"></div>
+
+            <a href="index.html" class="admin-back">
+                Back to Homepage
+            </a>
+
+        </section>
+
+    </main>
+
+    <script>
+        const form = document.getElementById("adminLoginForm");
+        const passwordInput = document.getElementById("adminPassword");
+        const toggleButton = document.getElementById("togglePassword");
+        const loginButton = document.getElementById("loginButton");
+        const message = document.getElementById("adminMessage");
+
+        // Show or hide password
+        toggleButton.addEventListener("click", function () {
+
+            const showing = passwordInput.type === "password";
+
+            passwordInput.type = showing ? "text" : "password";
+
+            toggleButton.textContent = showing ? "🙈" : "👁";
+
+            toggleButton.setAttribute(
+                "aria-label",
+                showing ? "Hide password" : "Show password"
+            );
+
+            toggleButton.setAttribute("aria-pressed", String(showing));
+
+        });
+
+        // Admin login
+        form.addEventListener("submit", async function (event) {
+
+            event.preventDefault();
+
+            const password = passwordInput.value.trim();
+
+            if (!password) {
+                message.textContent = "Please enter your password.";
+                return;
+            }
+
+            loginButton.disabled = true;
+            loginButton.textContent = "Checking...";
+            message.textContent = "Connecting to BLYCESS server...";
+
+            try {
+
+                const response = await fetch("/api/admin/login", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ password })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || "Login failed. Check your password."
+                    );
+                }
+
+                if (!data.token) {
+                    throw new Error("The server did not return a login token.");
+                }
+
+                sessionStorage.setItem(
+                    "blycess_admin_token",
+                    data.token
+                );
+
+                message.textContent = "Login successful. Opening dashboard...";
+
+                window.location.href = "admin.html";
+
+            } catch (error) {
+
+                message.textContent = error.message;
+
+            } finally {
+
+                loginButton.disabled = false;
+                loginButton.textContent = "Login to Dashboard";
+
+            }
+
+        });
+    </script>
+
+</body>
+</html>

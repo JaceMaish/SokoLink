@@ -621,3 +621,20 @@ button {
         padding: 12px;
     }
 }
+.password-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.password-wrapper input {
+    padding-right: 50px;
+}
+
+.password-wrapper button {
+    position: absolute;
+    right: 5px;
+    top: 5px;
+    width: 40px;
+    padding: 8px;
+    background: transparent;
+}

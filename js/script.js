@@ -1,41 +1,67 @@
 
 // ==========================================
-// SOKOLINK - MAIN JAVASCRIPT
+// BLYCESS - MAIN JAVASCRIPT
+// Connected to Node.js + MariaDB backend
 // ==========================================
 
-// Get products from browser storage
-function getProducts() {
-    let products = JSON.parse(localStorage.getItem("sokolink_products")) || [];
+const API_BASE = "/api";
 
-    // Keep older products compatible
-    let changed = false;
+let allProducts = [];
+let activeCategory = "All";
 
-    products = products.map(product => {
-        if (!product.status) {
-            product.status = "approved";
-            changed = true;
+// ------------------------------------------
+// Convert database products into card format
+// ------------------------------------------
+
+function normalizeProduct(product) {
+    return {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        category: product.category,
+        description: product.description || "",
+        location: product.location || "",
+        phone: product.seller_phone || "",
+        image: product.image_data || "",
+        status: product.status,
+        date: product.created_at
+    };
+}
+
+// ------------------------------------------
+// API request helper
+// ------------------------------------------
+
+async function apiRequest(endpoint, options = {}) {
+    const response = await fetch(API_BASE + endpoint, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
         }
-        return product;
     });
 
-    if (changed) {
-        saveProducts(products);
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.message || "Something went wrong.");
     }
 
-    return products;
+    return data;
 }
 
-// Save products
-function saveProducts(products) {
-    localStorage.setItem("sokolink_products", JSON.stringify(products));
-}
-
+// ------------------------------------------
 // Format prices
+// ------------------------------------------
+
 function formatPrice(price) {
     return "KSh " + Number(price).toLocaleString("en-KE");
 }
 
-// Create a product card safely
+// ------------------------------------------
+// Create product card
+// ------------------------------------------
+
 function createProductCard(product) {
     const card = document.createElement("div");
     card.className = "product-card";
@@ -83,7 +109,6 @@ function createProductCard(product) {
             );
     } else {
         contact.textContent = "Seller contact unavailable";
-        contact.removeAttribute("href");
     }
 
     details.append(name, price, location, category, description, contact);
@@ -92,12 +117,16 @@ function createProductCard(product) {
     return card;
 }
 
-// Display approved products
+// ------------------------------------------
+// Display products
+// ------------------------------------------
+
 function displayProducts(products) {
     const containers = [
         document.getElementById("productList"),
         document.getElementById("productsContainer"),
-        document.getElementById("featuredProducts")
+        document.getElementById("featuredProducts"),
+        document.getElementById("productGrid")
     ].filter(Boolean);
 
     containers.forEach(container => {
@@ -114,50 +143,85 @@ function displayProducts(products) {
     });
 }
 
-// Marketplace and homepage
-function setupProductPage() {
-    const approved = getProducts().filter(
-        product => product.status === "approved"
-    );
+// ------------------------------------------
+// Load approved products from database
+// ------------------------------------------
 
-    displayProducts(approved);
+async function loadProducts() {
+    try {
+        const data = await apiRequest("/products");
+
+        allProducts = data.map(normalizeProduct);
+
+        applyProductFilters();
+    } catch (error) {
+        console.error(error);
+
+        const containers = [
+            document.getElementById("productList"),
+            document.getElementById("productsContainer"),
+            document.getElementById("featuredProducts"),
+            document.getElementById("productGrid")
+        ].filter(Boolean);
+
+        containers.forEach(container => {
+            container.textContent = "Could not load products. Please refresh.";
+        });
+    }
 }
 
-// Search products
-function searchProducts() {
-    const input = document.getElementById("searchInput");
-    if (!input) return;
+function setupProductPage() {
+    loadProducts();
 
-    const search = input.value.toLowerCase();
+    const searchInput = document.getElementById("searchInput");
 
-    const filtered = getProducts().filter(product =>
-        product.status === "approved" &&
-        (
+    if (searchInput) {
+        searchInput.addEventListener("input", applyProductFilters);
+    }
+}
+
+// ------------------------------------------
+// Search and category filters
+// ------------------------------------------
+
+function applyProductFilters() {
+    const searchInput = document.getElementById("searchInput");
+    const search = searchInput ? searchInput.value.toLowerCase().trim() : "";
+
+    const filtered = allProducts.filter(product => {
+        const matchesSearch =
             (product.name || "").toLowerCase().includes(search) ||
             (product.category || "").toLowerCase().includes(search) ||
-            (product.location || "").toLowerCase().includes(search)
-        )
-    );
+            (product.location || "").toLowerCase().includes(search);
+
+        const matchesCategory =
+            activeCategory === "All" ||
+            activeCategory === "All Items" ||
+            (product.category || "").toLowerCase() ===
+            activeCategory.toLowerCase();
+
+        return matchesSearch && matchesCategory;
+    });
 
     displayProducts(filtered);
 }
 
-// Filter by category
+function searchProducts() {
+    applyProductFilters();
+}
+
 function filterCategory(category) {
-    const filtered = getProducts().filter(product =>
-        product.status === "approved" &&
-        (
-            category === "All" ||
-            (product.category || "").toLowerCase() === category.toLowerCase()
-        )
-    );
-
-    displayProducts(filtered);
+    activeCategory = category;
+    applyProductFilters();
 }
 
+// ------------------------------------------
 // Product advertisement form
+// ------------------------------------------
+
 function setupSellForm() {
     const form = document.getElementById("sellForm");
+
     if (!form) return;
 
     const imageInput = document.getElementById("productImage");
@@ -204,7 +268,7 @@ function setupSellForm() {
         });
     }
 
-    form.addEventListener("submit", function (event) {
+    form.addEventListener("submit", async function (event) {
         event.preventDefault();
 
         const name = document.getElementById("productName")?.value.trim();
@@ -220,122 +284,199 @@ function setupSellForm() {
         }
 
         if (!/^254\d{9}$/.test(phone.replace(/\D/g, ""))) {
-            if (message) message.textContent =
-                "Enter a valid Kenyan number, for example 254712345678.";
+            if (message) {
+                message.textContent =
+                    "Enter a valid Kenyan number, for example 254712345678.";
+            }
             return;
         }
 
-        const products = getProducts();
+        if (!imageData) {
+            if (message) message.textContent = "Please select a product image.";
+            return;
+        }
 
-        const newProduct = {
-            id: Date.now().toString(),
-            name,
-            price: Number(price),
-            category,
-            description,
-            location,
-            phone: phone.replace(/\D/g, ""),
-            image: imageData,
-            status: "pending",
-            date: new Date().toISOString()
-        };
+        const submitButton = form.querySelector('[type="submit"]');
 
-        products.push(newProduct);
-        saveProducts(products);
+        if (submitButton) submitButton.disabled = true;
 
-        form.reset();
-        imageData = "";
+        if (message) message.textContent = "Submitting your advert...";
 
-        if (preview) preview.innerHTML = "";
+        try {
+            await apiRequest("/products", {
+                method: "POST",
+                body: JSON.stringify({
+                    name,
+                    price,
+                    category,
+                    description,
+                    location,
+                    sellerPhone: phone.replace(/\D/g, ""),
+                    imageData
+                })
+            });
 
-        if (message) {
-            message.textContent =
-                "Your advert has been submitted! It is waiting for admin approval.";
+            form.reset();
+            imageData = "";
+
+            if (preview) preview.innerHTML = "";
+
+            if (message) {
+                message.textContent =
+                    "Your advert has been submitted! It is waiting for admin approval.";
+            }
+        } catch (error) {
+            if (message) message.textContent = error.message;
+        } finally {
+            if (submitButton) submitButton.disabled = false;
         }
     });
 }
 
+// ------------------------------------------
 // Account page
+// ------------------------------------------
+
 function setupAccountPage() {
     const container = document.getElementById("accountProducts");
+
     if (!container) return;
 
-    container.innerHTML = "";
-
-    const products = getProducts();
-
-    if (products.length === 0) {
-        container.textContent = "You have not advertised any products yet.";
-        return;
-    }
-
-    products.forEach(product => {
-        const card = createProductCard(product);
-
-        const status = document.createElement("p");
-        status.textContent = "Status: " + product.status;
-        status.className = "product-status";
-
-        card.appendChild(status);
-        container.appendChild(card);
-    });
+    container.textContent =
+        "Your personal advert history will be available when customer accounts are connected.";
 }
 
+// ------------------------------------------
+// Admin authentication
+// ------------------------------------------
+
+async function adminLogin() {
+    const password = prompt("Enter your BLYCESS admin password:");
+
+    if (password === null) return false;
+
+    try {
+        const data = await apiRequest("/admin/login", {
+            method: "POST",
+            body: JSON.stringify({ password })
+        });
+
+        sessionStorage.setItem("blycess_admin_token", data.token);
+
+        return true;
+    } catch (error) {
+        alert(error.message);
+        return false;
+    }
+}
+
+async function getAdminToken() {
+    let token = sessionStorage.getItem("blycess_admin_token");
+
+    if (!token) {
+        const loggedIn = await adminLogin();
+
+        if (!loggedIn) return null;
+
+        token = sessionStorage.getItem("blycess_admin_token");
+    }
+
+    return token;
+}
+
+// ------------------------------------------
+// Admin API request
+// ------------------------------------------
+
+async function adminRequest(endpoint, options = {}) {
+    const token = await getAdminToken();
+
+    if (!token) {
+        throw new Error("Admin login is required.");
+    }
+
+    try {
+        return await apiRequest(endpoint, {
+            ...options,
+            headers: {
+                Authorization: "Bearer " + token,
+                ...(options.headers || {})
+            }
+        });
+    } catch (error) {
+        if (error.message === "Admin login required.") {
+            sessionStorage.removeItem("blycess_admin_token");
+        }
+
+        throw error;
+    }
+}
+
+// ------------------------------------------
 // Admin dashboard
+// ------------------------------------------
+
 function setupAdminPage() {
     if (!document.getElementById("pendingProducts")) return;
 
     renderAdminProducts();
 }
 
-// Change product status
-function updateProductStatus(id, status) {
-    const products = getProducts();
+async function updateProductStatus(id, status) {
+    try {
+        await adminRequest("/admin/products/" + id + "/status", {
+            method: "PATCH",
+            body: JSON.stringify({ status })
+        });
 
-    const updated = products.map(product => {
-        if (product.id === id) {
-            return { ...product, status };
-        }
-        return product;
-    });
-
-    saveProducts(updated);
-    renderAdminProducts();
+        await renderAdminProducts();
+    } catch (error) {
+        alert(error.message);
+    }
 }
 
-// Render admin dashboard
-function renderAdminProducts() {
-    const products = getProducts();
-
-    const pending = products.filter(p => p.status === "pending");
-    const reviewed = products.filter(
-        p => p.status === "approved" || p.status === "rejected"
-    );
-
-    const totalCount = document.getElementById("totalCount");
-    const pendingCount = document.getElementById("pendingCount");
-    const approvedCount = document.getElementById("approvedCount");
-    const rejectedCount = document.getElementById("rejectedCount");
-
-    if (totalCount) totalCount.textContent = products.length;
-    if (pendingCount) pendingCount.textContent = pending.length;
-    if (approvedCount) {
-        approvedCount.textContent =
-            products.filter(p => p.status === "approved").length;
-    }
-    if (rejectedCount) {
-        rejectedCount.textContent =
-            products.filter(p => p.status === "rejected").length;
-    }
-
+async function renderAdminProducts() {
     const pendingContainer = document.getElementById("pendingProducts");
     const reviewedContainer = document.getElementById("reviewedProducts");
 
-    if (pendingContainer) {
+    if (!pendingContainer) return;
+
+    pendingContainer.textContent = "Loading adverts...";
+
+    try {
+        const products = await adminRequest("/admin/products");
+
+        const normalized = products.map(normalizeProduct);
+
+        const pending = normalized.filter(p => p.status === "pending");
+
+        const reviewed = normalized.filter(
+            p => p.status === "approved" || p.status === "rejected"
+        );
+
+        const totalCount = document.getElementById("totalCount");
+        const pendingCount = document.getElementById("pendingCount");
+        const approvedCount = document.getElementById("approvedCount");
+        const rejectedCount = document.getElementById("rejectedCount");
+
+        if (totalCount) totalCount.textContent = normalized.length;
+        if (pendingCount) pendingCount.textContent = pending.length;
+
+        if (approvedCount) {
+            approvedCount.textContent =
+                normalized.filter(p => p.status === "approved").length;
+        }
+
+        if (rejectedCount) {
+            rejectedCount.textContent =
+                normalized.filter(p => p.status === "rejected").length;
+        }
+
         pendingContainer.innerHTML = "";
 
         if (pending.length === 0) {
-            pendingContainer.textContent = "No adverts are waiting for approval.";
+            pendingContainer.textContent =
+                "No adverts are waiting for approval.";
         }
 
         pending.forEach(product => {
@@ -358,31 +499,68 @@ function renderAdminProducts() {
             card.append(approve, reject);
             pendingContainer.appendChild(card);
         });
-    }
 
-    if (reviewedContainer) {
-        reviewedContainer.innerHTML = "";
+        if (reviewedContainer) {
+            reviewedContainer.innerHTML = "";
 
-        if (reviewed.length === 0) {
-            reviewedContainer.textContent = "No reviewed adverts yet.";
+            if (reviewed.length === 0) {
+                reviewedContainer.textContent = "No reviewed adverts yet.";
+            }
+
+            reviewed.forEach(product => {
+                const card = createProductCard(product);
+
+                const status = document.createElement("p");
+                status.textContent = "Status: " + product.status;
+                status.className = "product-status";
+
+                card.appendChild(status);
+                reviewedContainer.appendChild(card);
+            });
         }
-
-        reviewed.forEach(product => {
-            const card = createProductCard(product);
-
-            const status = document.createElement("p");
-            status.textContent = "Status: " + product.status;
-
-            card.appendChild(status);
-            reviewedContainer.appendChild(card);
-        });
+    } catch (error) {
+        pendingContainer.textContent = error.message;
     }
 }
 
+// ------------------------------------------
+// Homepage category buttons
+// ------------------------------------------
+
+function setupCategoryButtons() {
+    const buttons = document.querySelectorAll(".category-button");
+
+    buttons.forEach(button => {
+        button.addEventListener("click", function () {
+            const category = this.dataset.category;
+
+            if (!category) return;
+
+            buttons.forEach(item => item.classList.remove("active"));
+            this.classList.add("active");
+
+            filterCategory(category);
+        });
+    });
+}
+
+// ------------------------------------------
 // Start page features
+// ------------------------------------------
+
 document.addEventListener("DOMContentLoaded", function () {
     setupProductPage();
     setupSellForm();
     setupAccountPage();
     setupAdminPage();
+    setupCategoryButtons();
+});
+const passwordInput = document.getElementById("adminPassword");
+const togglePassword = document.getElementById("togglePassword");
+
+togglePassword.addEventListener("click", function() {
+    const isHidden = passwordInput.type === "password";
+
+    passwordInput.type = isHidden ? "text" : "password";
+    togglePassword.textContent = isHidden ? "🙈" : "👁";
 });
