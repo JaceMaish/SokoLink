@@ -1,10 +1,14 @@
 
 // ==========================================
 // BLYCESS - MAIN JAVASCRIPT
-// Connected to Node.js + MariaDB backend
+// Node.js + MariaDB backend
+// Automatic product image compression
 // ==========================================
 
 const API_BASE = "/api";
+
+const MAX_ORIGINAL_IMAGE = 25 * 1024 * 1024;
+const TARGET_IMAGE_SIZE = 3 * 1024 * 1024;
 
 let allProducts = [];
 let activeCategory = "All";
@@ -33,13 +37,21 @@ function normalizeProduct(product) {
 // ------------------------------------------
 
 async function apiRequest(endpoint, options = {}) {
-    const response = await fetch(API_BASE + endpoint, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            ...(options.headers || {})
-        }
-    });
+    let response;
+
+    try {
+        response = await fetch(API_BASE + endpoint, {
+            ...options,
+            headers: {
+                "Content-Type": "application/json",
+                ...(options.headers || {})
+            }
+        });
+    } catch (error) {
+        throw new Error(
+            "Cannot connect to BLYCESS server. Check your connection and try again."
+        );
+    }
 
     const data = await response.json().catch(() => ({}));
 
@@ -48,6 +60,112 @@ async function apiRequest(endpoint, options = {}) {
     }
 
     return data;
+}
+
+// ------------------------------------------
+// Automatic image compression
+// ------------------------------------------
+
+function compressProductImage(file) {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+        const objectURL = URL.createObjectURL(file);
+
+        image.onload = async function () {
+            try {
+                let width = image.naturalWidth;
+                let height = image.naturalHeight;
+
+                const MAX_DIMENSION = 2000;
+
+                if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
+                    const scale = Math.min(
+                        MAX_DIMENSION / width,
+                        MAX_DIMENSION / height
+                    );
+
+                    width = Math.round(width * scale);
+                    height = Math.round(height * scale);
+                }
+
+                const canvas = document.createElement("canvas");
+                const context = canvas.getContext("2d");
+
+                if (!context) {
+                    throw new Error("Image compression is unavailable.");
+                }
+
+                let blob = null;
+
+                for (let attempt = 0; attempt < 12; attempt++) {
+                    canvas.width = width;
+                    canvas.height = height;
+
+                    context.fillStyle = "#ffffff";
+                    context.fillRect(0, 0, width, height);
+
+                    context.drawImage(image, 0, 0, width, height);
+
+                    const quality = Math.max(
+                        0.35,
+                        0.85 - attempt * 0.05
+                    );
+
+                    blob = await new Promise(resolveBlob => {
+                        canvas.toBlob(
+                            resolveBlob,
+                            "image/jpeg",
+                            quality
+                        );
+                    });
+
+                    if (!blob) {
+                        throw new Error("Could not compress this image.");
+                    }
+
+                    if (blob.size <= TARGET_IMAGE_SIZE) {
+                        break;
+                    }
+
+                    width = Math.round(width * 0.85);
+                    height = Math.round(height * 0.85);
+                }
+
+                if (!blob || blob.size > TARGET_IMAGE_SIZE) {
+                    throw new Error(
+                        "This image could not be compressed below 3 MB. Please choose another image."
+                    );
+                }
+
+                const reader = new FileReader();
+
+                reader.onload = function () {
+                    resolve({
+                        data: reader.result,
+                        size: blob.size
+                    });
+                };
+
+                reader.onerror = function () {
+                    reject(new Error("Could not read the compressed image."));
+                };
+
+                reader.readAsDataURL(blob);
+
+            } catch (error) {
+                reject(error);
+            } finally {
+                URL.revokeObjectURL(objectURL);
+            }
+        };
+
+        image.onerror = function () {
+            URL.revokeObjectURL(objectURL);
+            reject(new Error("Could not open this image."));
+        };
+
+        image.src = objectURL;
+    });
 }
 
 // ------------------------------------------
@@ -85,10 +203,12 @@ function createProductCard(product) {
     price.textContent = formatPrice(product.price);
 
     const location = document.createElement("p");
-    location.textContent = "Location: " + (product.location || "Not specified");
+    location.textContent = "Location: " +
+        (product.location || "Not specified");
 
     const category = document.createElement("p");
-    category.textContent = "Category: " + (product.category || "Other");
+    category.textContent = "Category: " +
+        (product.category || "Other");
 
     const description = document.createElement("p");
     description.textContent = product.description || "";
@@ -105,13 +225,22 @@ function createProductCard(product) {
         contact.href =
             "https://wa.me/" + phone +
             "?text=" + encodeURIComponent(
-                "Hello, I am interested in " + (product.name || "your product")
+                "Hello, I am interested in " +
+                (product.name || "your product")
             );
     } else {
         contact.textContent = "Seller contact unavailable";
     }
 
-    details.append(name, price, location, category, description, contact);
+    details.append(
+        name,
+        price,
+        location,
+        category,
+        description,
+        contact
+    );
+
     card.appendChild(details);
 
     return card;
@@ -133,7 +262,8 @@ function displayProducts(products) {
         container.innerHTML = "";
 
         if (products.length === 0) {
-            container.textContent = "No approved products available yet.";
+            container.textContent =
+                "No approved products available yet.";
             return;
         }
 
@@ -144,7 +274,7 @@ function displayProducts(products) {
 }
 
 // ------------------------------------------
-// Load approved products from database
+// Load approved products
 // ------------------------------------------
 
 async function loadProducts() {
@@ -165,7 +295,8 @@ async function loadProducts() {
         ].filter(Boolean);
 
         containers.forEach(container => {
-            container.textContent = "Could not load products. Please refresh.";
+            container.textContent =
+                "Could not load products. Please refresh.";
         });
     }
 }
@@ -186,7 +317,10 @@ function setupProductPage() {
 
 function applyProductFilters() {
     const searchInput = document.getElementById("searchInput");
-    const search = searchInput ? searchInput.value.toLowerCase().trim() : "";
+
+    const search = searchInput
+        ? searchInput.value.toLowerCase().trim()
+        : "";
 
     const filtered = allProducts.filter(product => {
         const matchesSearch =
@@ -231,7 +365,7 @@ function setupSellForm() {
     let imageData = "";
 
     if (imageInput && preview) {
-        imageInput.addEventListener("change", function () {
+        imageInput.addEventListener("change", async function () {
             const file = this.files[0];
 
             imageData = "";
@@ -240,46 +374,105 @@ function setupSellForm() {
             if (!file) return;
 
             if (!file.type.startsWith("image/")) {
-                alert("Please select an image file.");
+                if (message) {
+                    message.textContent = "Please select an image file.";
+                }
+
                 this.value = "";
                 return;
             }
 
-            if (file.size > 1024 * 1024) {
-                alert("Please choose an image smaller than 1 MB.");
+            if (file.size > MAX_ORIGINAL_IMAGE) {
+                if (message) {
+                    message.textContent =
+                        "Your original image must be 25 MB or smaller.";
+                }
+
                 this.value = "";
                 return;
             }
 
-            const reader = new FileReader();
+            if (message) {
+                message.textContent = "Compressing your image...";
+            }
 
-            reader.onload = function (event) {
-                imageData = event.target.result;
+            imageInput.disabled = true;
+
+            try {
+                const result = await compressProductImage(file);
+
+                imageData = result.data;
 
                 const img = document.createElement("img");
                 img.src = imageData;
                 img.alt = "Product preview";
                 img.style.maxWidth = "200px";
+                img.style.height = "auto";
 
                 preview.appendChild(img);
-            };
 
-            reader.readAsDataURL(file);
+                if (message) {
+                    message.textContent =
+                        "Image ready! Compressed to " +
+                        (result.size / (1024 * 1024)).toFixed(2) +
+                        " MB.";
+                }
+
+            } catch (error) {
+                imageData = "";
+
+                if (message) {
+                    message.textContent = error.message;
+                }
+
+                this.value = "";
+
+            } finally {
+                imageInput.disabled = false;
+            }
         });
     }
 
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
 
-        const name = document.getElementById("productName")?.value.trim();
-        const price = document.getElementById("productPrice")?.value;
-        const category = document.getElementById("productCategory")?.value;
-        const description = document.getElementById("productDescription")?.value.trim();
-        const location = document.getElementById("productLocation")?.value.trim();
-        const phone = document.getElementById("sellerPhone")?.value.trim();
+        const name =
+            document.getElementById("productName")?.value.trim();
 
-        if (!name || !price || !category || !description || !location || !phone) {
-            if (message) message.textContent = "Please complete all required fields.";
+        const price =
+            document.getElementById("productPrice")?.value;
+
+        const category =
+            document.getElementById("productCategory")?.value;
+
+        const description =
+            document.getElementById("productDescription")?.value.trim();
+
+        const location =
+            document.getElementById("productLocation")?.value.trim();
+
+        const phone =
+            document.getElementById("sellerPhone")?.value.trim();
+
+        if (
+            !name ||
+            !price ||
+            !category ||
+            !description ||
+            !location ||
+            !phone
+        ) {
+            if (message) {
+                message.textContent =
+                    "Please complete all required fields.";
+            }
+            return;
+        }
+
+        if (!Number.isFinite(Number(price)) || Number(price) <= 0) {
+            if (message) {
+                message.textContent = "Enter a valid product price.";
+            }
             return;
         }
 
@@ -292,7 +485,10 @@ function setupSellForm() {
         }
 
         if (!imageData) {
-            if (message) message.textContent = "Please select a product image.";
+            if (message) {
+                message.textContent =
+                    "Please select an image and wait for compression to finish.";
+            }
             return;
         }
 
@@ -300,7 +496,9 @@ function setupSellForm() {
 
         if (submitButton) submitButton.disabled = true;
 
-        if (message) message.textContent = "Submitting your advert...";
+        if (message) {
+            message.textContent = "Submitting your advert...";
+        }
 
         try {
             await apiRequest("/products", {
@@ -325,8 +523,14 @@ function setupSellForm() {
                 message.textContent =
                     "Your advert has been submitted! It is waiting for admin approval.";
             }
+
         } catch (error) {
-            if (message) message.textContent = error.message;
+            console.error("Product submission error:", error);
+
+            if (message) {
+                message.textContent = error.message;
+            }
+
         } finally {
             if (submitButton) submitButton.disabled = false;
         }
@@ -364,6 +568,7 @@ async function adminLogin() {
         sessionStorage.setItem("blycess_admin_token", data.token);
 
         return true;
+
     } catch (error) {
         alert(error.message);
         return false;
@@ -403,6 +608,7 @@ async function adminRequest(endpoint, options = {}) {
                 ...(options.headers || {})
             }
         });
+
     } catch (error) {
         if (error.message === "Admin login required.") {
             sessionStorage.removeItem("blycess_admin_token");
@@ -430,14 +636,18 @@ async function updateProductStatus(id, status) {
         });
 
         await renderAdminProducts();
+
     } catch (error) {
         alert(error.message);
     }
 }
 
 async function renderAdminProducts() {
-    const pendingContainer = document.getElementById("pendingProducts");
-    const reviewedContainer = document.getElementById("reviewedProducts");
+    const pendingContainer =
+        document.getElementById("pendingProducts");
+
+    const reviewedContainer =
+        document.getElementById("reviewedProducts");
 
     if (!pendingContainer) return;
 
@@ -448,10 +658,14 @@ async function renderAdminProducts() {
 
         const normalized = products.map(normalizeProduct);
 
-        const pending = normalized.filter(p => p.status === "pending");
+        const pending = normalized.filter(
+            product => product.status === "pending"
+        );
 
         const reviewed = normalized.filter(
-            p => p.status === "approved" || p.status === "rejected"
+            product =>
+                product.status === "approved" ||
+                product.status === "rejected"
         );
 
         const totalCount = document.getElementById("totalCount");
@@ -485,6 +699,7 @@ async function renderAdminProducts() {
             const approve = document.createElement("button");
             approve.textContent = "Approve";
             approve.className = "approve-button";
+
             approve.addEventListener("click", () => {
                 updateProductStatus(product.id, "approved");
             });
@@ -492,6 +707,7 @@ async function renderAdminProducts() {
             const reject = document.createElement("button");
             reject.textContent = "Reject";
             reject.className = "reject-button";
+
             reject.addEventListener("click", () => {
                 updateProductStatus(product.id, "rejected");
             });
@@ -518,6 +734,7 @@ async function renderAdminProducts() {
                 reviewedContainer.appendChild(card);
             });
         }
+
     } catch (error) {
         pendingContainer.textContent = error.message;
     }
@@ -545,6 +762,25 @@ function setupCategoryButtons() {
 }
 
 // ------------------------------------------
+// Admin password visibility
+// ------------------------------------------
+
+function setupPasswordToggle() {
+    const passwordInput = document.getElementById("adminPassword");
+    const togglePassword = document.getElementById("togglePassword");
+
+    if (!passwordInput || !togglePassword) return;
+
+    togglePassword.addEventListener("click", function () {
+        const isHidden = passwordInput.type === "password";
+
+        passwordInput.type = isHidden ? "text" : "password";
+
+        togglePassword.textContent = isHidden ? "🙈" : "👁";
+    });
+}
+
+// ------------------------------------------
 // Start page features
 // ------------------------------------------
 
@@ -554,13 +790,5 @@ document.addEventListener("DOMContentLoaded", function () {
     setupAccountPage();
     setupAdminPage();
     setupCategoryButtons();
-});
-const passwordInput = document.getElementById("adminPassword");
-const togglePassword = document.getElementById("togglePassword");
-
-togglePassword.addEventListener("click", function() {
-    const isHidden = passwordInput.type === "password";
-
-    passwordInput.type = isHidden ? "text" : "password";
-    togglePassword.textContent = isHidden ? "🙈" : "👁";
+    setupPasswordToggle();
 });

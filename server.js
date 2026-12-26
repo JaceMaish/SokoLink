@@ -14,7 +14,7 @@ const path = require("path");
 const app = express();
 
 app.use(cors());
-app.use(express.json({ limit: "12mb" }));
+app.use(express.json({ limit: "5mb" }));
 
 const PORT = process.env.PORT || 3000;
 
