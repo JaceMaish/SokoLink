@@ -785,7 +785,46 @@ const controls = document.createElement("div");
 
             membershipDetails.append(membership, status, expiry);
 
+            const accountStatus = document.createElement("p");
+            const deactivated = customer.account_status === "deactivated";
+            accountStatus.textContent = "Account status: " +
+                (deactivated ? "Deactivated" : "Active");
+            membershipDetails.appendChild(accountStatus);
+
+            const accountToggle = document.createElement("button");
+            accountToggle.type = "button";
+            accountToggle.className = deactivated
+                ? "membership-activate"
+                : "membership-revoke";
+            accountToggle.textContent = deactivated
+                ? "Reactivate Account"
+                : "Deactivate Account";
+
+            accountToggle.addEventListener("click", async () => {
+                const nextStatus = deactivated ? "active" : "deactivated";
+                const action = deactivated ? "reactivate" : "deactivate";
+
+                if (!confirm("Are you sure you want to " + action +
+                    " " + customer.full_name + "s account?")) return;
+
+                try {
+                    const result = await adminRequest(
+                        "/admin/customers/" + customer.id + "/status",
+                        {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ status: nextStatus })
+                        }
+                    );
+                    alert(result.message);
+                    await renderAdminCustomers();
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+
             controls.className = "membership-controls";
+            controls.appendChild(accountToggle);
 
             customerInfo.append(name, email, phone, date);
 
@@ -811,6 +850,20 @@ async function updateProductStatus(id, status) {
 
         await renderAdminProducts();
 
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+async function deleteAdminProduct(id, title) {
+    if (!confirm("Permanently delete the advert " + title + "? This cannot be undone.")) return;
+
+    try {
+        const result = await adminRequest("/admin/products/" + id, {
+            method: "DELETE"
+        });
+        alert(result.message);
+        await renderAdminProducts();
     } catch (error) {
         alert(error.message);
     }
@@ -902,7 +955,14 @@ card.appendChild(owner);
                 updateProductStatus(product.id, "rejected");
             });
 
-            card.append(approve, reject);
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "membership-revoke";
+            deleteButton.textContent = "Delete Advert";
+            deleteButton.addEventListener("click", () => {
+                deleteAdminProduct(product.id, product.title || "this advert");
+            });
+            card.append(approve, reject, deleteButton);
             pendingContainer.appendChild(card);
         });
 
@@ -937,6 +997,15 @@ card.appendChild(owner);
                 status.className = "product-status";
 
                 card.appendChild(status);
+
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.className = "membership-revoke";
+                deleteButton.textContent = "Delete Advert";
+                deleteButton.addEventListener("click", () => {
+                    deleteAdminProduct(product.id, product.title || "this advert");
+                });
+                card.appendChild(deleteButton);
                 reviewedContainer.appendChild(card);
             });
         }

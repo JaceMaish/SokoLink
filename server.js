@@ -83,7 +83,7 @@ function requireAdmin(req, res, next) {
     next();
 }
 
-function requireUser(req, res, next) {
+async function requireUser(req, res, next) {
     const token = getToken(req);
     const session = token ? userSessions.get(token) : null;
 
@@ -95,8 +95,28 @@ function requireUser(req, res, next) {
         });
     }
 
-    req.userId = session.userId;
-    next();
+    try {
+        const [users] = await pool.execute(
+            "SELECT account_status FROM users WHERE id = ? LIMIT 1",
+            [session.userId]
+        );
+
+        if (!users.length || users[0].account_status !== "active") {
+            userSessions.delete(token);
+
+            return res.status(403).json({
+                message: "Your account is deactivated. Please contact BLYCESS support."
+            });
+        }
+
+        req.userId = session.userId;
+        next();
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            message: "Could not verify your account status."
+        });
+    }
 }
 
 // ------------------------------------------
@@ -260,7 +280,7 @@ app.post("/api/auth/login", async (req, res) => {
         }
 
         const [users] = await pool.execute(
-            `SELECT id, full_name, email, phone, password_hash
+            `SELECT id, full_name, email, phone, password_hash, account_status
              FROM users
              WHERE email = ?
              LIMIT 1`,
@@ -283,6 +303,12 @@ app.post("/api/auth/login", async (req, res) => {
         if (!passwordMatches) {
             return res.status(401).json({
                 message: "Incorrect email or password."
+            });
+        }
+
+        if (user.account_status !== "active") {
+            return res.status(403).json({
+                message: "Your BLYCESS account has been deactivated. Please contact support."
             });
         }
 
@@ -714,7 +740,8 @@ app.get("/api/admin/customers", requireAdmin, async (req, res) => {
     created_at,
     membership_type,
     membership_status,
-    membership_expires_at
+    membership_expires_at,
+    account_status
  FROM users
  ORDER BY created_at DESC`
         );
@@ -731,6 +758,58 @@ app.get("/api/admin/customers", requireAdmin, async (req, res) => {
 });
 
 // ------------------------------------------
+// ------------------------------------------
+// ADMIN ACTIVATE OR DEACTIVATE CUSTOMER ACCOUNT
+// ------------------------------------------
+
+app.patch("/api/admin/customers/:id/status", requireAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { status } = req.body;
+
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ message: "Invalid customer ID." });
+        }
+
+        if (!["active", "deactivated"].includes(status)) {
+            return res.status(400).json({ message: "Invalid account status." });
+        }
+
+        const [customers] = await pool.execute(
+            "SELECT id FROM users WHERE id = ? LIMIT 1",
+            [id]
+        );
+
+        if (!customers.length) {
+            return res.status(404).json({ message: "Customer not found." });
+        }
+
+        await pool.execute(
+            "UPDATE users SET account_status = ? WHERE id = ?",
+            [status, id]
+        );
+
+        if (status === "deactivated") {
+            for (const [token, session] of userSessions.entries()) {
+                if (session.userId === id) {
+                    userSessions.delete(token);
+                }
+            }
+        }
+
+        res.json({
+            message: status === "deactivated"
+                ? "Customer account deactivated successfully."
+                : "Customer account reactivated successfully."
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Could not update customer account status."
+        });
+    }
+});
+
 // ------------------------------------------
 // ADMIN MANAGE CUSTOMER MEMBERSHIP
 // ------------------------------------------
@@ -888,6 +967,42 @@ app.patch("/api/admin/products/:id/status", requireAdmin, async (req, res) => {
 
         res.status(500).json({
             message: "Could not update product."
+        });
+    }
+});
+
+// ------------------------------------------
+// ADMIN DELETE PRODUCT ADVERT
+// ------------------------------------------
+
+app.delete("/api/admin/products/:id", requireAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({
+                message: "Invalid product ID."
+            });
+        }
+
+        const [result] = await pool.execute(
+            "DELETE FROM products WHERE id = ?",
+            [id]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                message: "Product not found."
+            });
+        }
+
+        res.json({
+            message: "Product advert deleted successfully."
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Could not delete product advert."
         });
     }
 });
