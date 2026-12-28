@@ -291,8 +291,74 @@ document.addEventListener("DOMContentLoaded", () => {
     // --------------------------------------
     // LOAD ACCOUNT
     // --------------------------------------
+// --------------------------------------
+// LOAD CUSTOMER ADVERTISEMENTS
+// --------------------------------------
 
+async function loadMyProducts() {
+    const container = document.getElementById("accountProducts");
+    const message = document.getElementById("productsMessage");
+
+    container.textContent = "Loading your advertisements...";
+    message.textContent = "";
+
+    try {
+        const products = await request("/auth/my-products");
+
+        container.innerHTML = "";
+
+        if (products.length === 0) {
+            container.textContent =
+                "You haven't submitted any advertisements yet.";
+
+            return;
+        }
+
+        products.forEach(product => {
+            const card = document.createElement("div");
+            card.className = "product-card";
+
+            const image = document.createElement("img");
+            image.src = product.image_data;
+            image.alt = product.name;
+            image.className = "product-image";
+
+            const details = document.createElement("div");
+            details.className = "product-details";
+
+            const name = document.createElement("h3");
+            name.textContent = product.name;
+
+            const price = document.createElement("p");
+            price.className = "product-price";
+            price.textContent =
+                "KSh " + Number(product.price).toLocaleString("en-KE");
+
+            const category = document.createElement("p");
+            category.textContent = "Category: " + product.category;
+
+            const location = document.createElement("p");
+            location.textContent =
+                "Location: " + (product.location || "Not specified");
+
+            const status = document.createElement("p");
+            status.className = "product-status";
+            status.textContent =
+                "Approval status: " + product.status.toUpperCase();
+
+            details.append(name, price, category, location, status);
+            card.append(image, details);
+
+            container.appendChild(card);
+        });
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
     loadProfile().catch(error => {
         showMessage("profileMessage", error.message, true);
     });
+
+    loadMyProducts();
 });

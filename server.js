@@ -529,7 +529,7 @@ app.post("/api/auth/logout", requireUser, (req, res) => {
 // SUBMIT PRODUCT
 // ------------------------------------------
 
-app.post("/api/products", async (req, res) => {
+app.post("/api/products", requireUser, async (req, res) => {
     try {
         const {
             name,
@@ -563,21 +563,22 @@ app.post("/api/products", async (req, res) => {
             });
         }
 
-        const [result] = await pool.execute(
-            `INSERT INTO products
-            (name, price, category, description, location,
-             seller_phone, image_data, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
-            [
-                name.trim(),
-                numericPrice,
-                category.trim(),
-                description || "",
-                location || "",
-                sellerPhone.trim(),
-                imageData
-            ]
-        );
+       const [result] = await pool.execute(
+    `INSERT INTO products
+    (user_id, name, price, category, description, location,
+     seller_phone, image_data, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+    [
+        req.userId,
+        name.trim(),
+        numericPrice,
+        category.trim(),
+        description || "",
+        location || "",
+        sellerPhone.trim(),
+        imageData
+    ]
+);
 
         res.status(201).json({
             message: "Product submitted for admin approval.",
@@ -592,7 +593,31 @@ app.post("/api/products", async (req, res) => {
         });
     }
 });
+// ------------------------------------------
+// CUSTOMER VIEW OWN ADVERTS
+// ------------------------------------------
 
+app.get("/api/auth/my-products", requireUser, async (req, res) => {
+    try {
+        const [products] = await pool.execute(
+            `SELECT id, name, price, category, description,
+                    location, seller_phone, image_data, status, created_at
+             FROM products
+             WHERE user_id = ?
+             ORDER BY created_at DESC`,
+            [req.userId]
+        );
+
+        res.json(products);
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not load your advertisements."
+        });
+    }
+});
 // ------------------------------------------
 // PUBLIC MARKETPLACE
 // ------------------------------------------

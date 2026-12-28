@@ -501,18 +501,27 @@ function setupSellForm() {
         }
 
         try {
-            await apiRequest("/products", {
-                method: "POST",
-                body: JSON.stringify({
-                    name,
-                    price,
-                    category,
-                    description,
-                    location,
-                    sellerPhone: phone.replace(/\D/g, ""),
-                    imageData
-                })
-            });
+            const token = localStorage.getItem("blycess_token");
+
+if (!token) {
+    throw new Error("Please log in before submitting an advert.");
+}
+
+await apiRequest("/products", {
+    method: "POST",
+    headers: {
+        Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({
+        name,
+        price,
+        category,
+        description,
+        location,
+        sellerPhone: phone.replace(/\D/g, ""),
+        imageData
+    })
+});
 
             form.reset();
             imageData = "";
