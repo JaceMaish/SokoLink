@@ -65,6 +65,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
         document.getElementById("profilePicture").src =
             user.profileImage || defaultPicture;
+    // Load membership information
+const membershipType = user.membershipType || "standard";
+
+document.getElementById("membershipType").textContent =
+    membershipType === "premium" ? "BLYCESS Premium" : "Standard";
+
+document.getElementById("membershipStatus").textContent =
+    membershipType === "premium"
+        ? (user.membershipStatus || "active")
+        : "Active";
+
+document.getElementById("membershipExpiry").textContent =
+    user.membershipExpiresAt
+        ? new Date(user.membershipExpiresAt).toLocaleDateString()
+        : "Not applicable";
     }
 
     // --------------------------------------

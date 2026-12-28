@@ -321,7 +321,9 @@ app.get("/api/auth/me", requireUser, async (req, res) => {
     try {
         const [users] = await pool.execute(
             `SELECT id, full_name, email, phone,
-                    created_at, profile_image
+                    created_at, profile_image,
+                 membership_type, membership_status,
+        membership_expires_at
              FROM users
              WHERE id = ?
              LIMIT 1`,
@@ -342,7 +344,11 @@ app.get("/api/auth/me", requireUser, async (req, res) => {
             email: user.email,
             phone: user.phone,
             createdAt: user.created_at,
-            profileImage: user.profile_image
+            profileImage: user.profile_image,
+            
+    membershipType: user.membership_type,
+    membershipStatus: user.membership_status,
+    membershipExpiresAt: user.membership_expires_at
         });
 
     } catch (error) {
