@@ -962,7 +962,10 @@ card.appendChild(owner);
             deleteButton.addEventListener("click", () => {
                 deleteAdminProduct(product.id, product.title || "this advert");
             });
-            card.append(approve, reject, deleteButton);
+            const actions = document.createElement("div");
+            actions.className = "admin-product-actions";
+            actions.append(approve, reject, deleteButton);
+            card.appendChild(actions);
             pendingContainer.appendChild(card);
         });
 
@@ -1005,7 +1008,10 @@ card.appendChild(owner);
                 deleteButton.addEventListener("click", () => {
                     deleteAdminProduct(product.id, product.title || "this advert");
                 });
-                card.appendChild(deleteButton);
+                const actions = document.createElement("div");
+                actions.className = "admin-product-actions";
+                actions.appendChild(deleteButton);
+                card.appendChild(actions);
                 reviewedContainer.appendChild(card);
             });
         }

@@ -1165,3 +1165,169 @@ button {
         width: 100%;
     }
 }
+
+
+/* BLYCESS ADMIN CARD ACTIONS - COMPACT RESPONSIVE LAYOUT */
+
+.admin-product-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin-top: 10px;
+}
+
+.admin-product-actions button {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    line-height: 1.35;
+    font-weight: 600;
+    white-space: normal;
+}
+
+.admin-product-actions .approve-button {
+    background: #198754;
+    color: white;
+}
+
+.admin-product-actions .reject-button {
+    background: #dc3545;
+    color: white;
+}
+
+.admin-product-actions .membership-revoke {
+    background: white;
+    color: #555;
+    border: 1px solid #ddd;
+}
+
+#registeredCustomers .membership-activate,
+#registeredCustomers .membership-revoke {
+    flex: 1 1 120px;
+    min-width: 0;
+    width: auto;
+    padding: 9px 10px;
+    font-size: 12px;
+}
+
+@media (max-width: 380px) {
+    .admin-product-actions button {
+        flex: 1 1 100%;
+    }
+
+    #registeredCustomers .membership-activate,
+    #registeredCustomers .membership-revoke {
+        flex: 1 1 100%;
+    }
+}
+
+/* BLYCESS ADMIN ADVERT GRID IMPROVEMENT */
+
+#pendingProducts,
+#reviewedProducts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    width: 100%;
+    align-items: start;
+}
+
+#pendingProducts .product-card,
+#reviewedProducts .product-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+
+#pendingProducts .product-details,
+#reviewedProducts .product-details {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 750px) {
+    #pendingProducts,
+    #reviewedProducts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+
+/* BLYCESS ADMIN STATUS AND DELETE BUTTON FINAL POLISH */
+
+#pendingProducts .product-status,
+#reviewedProducts .product-status {
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+    margin: 0 17px 12px;
+    padding: 11px 12px;
+    border-radius: 7px;
+    background: #eee5ff;
+    color: var(--purple);
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+#pendingProducts .admin-product-actions,
+#reviewedProducts .admin-product-actions {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0 17px 17px;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+#pendingProducts .admin-product-actions button,
+#reviewedProducts .admin-product-actions button {
+    box-sizing: border-box;
+    min-height: 42px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+#pendingProducts .admin-product-actions .membership-revoke,
+#reviewedProducts .admin-product-actions .membership-revoke {
+    display: block;
+    flex: 1 1 100%;
+    width: 100%;
+    padding: 11px;
+    background: #dc3545;
+    color: white;
+    border: none;
+    text-align: center;
+}
+
+#pendingProducts .admin-product-actions .membership-revoke:hover,
+#reviewedProducts .admin-product-actions .membership-revoke:hover {
+    background: #b02a37;
+}
+
+#pendingProducts .admin-product-actions .approve-button,
+#pendingProducts .admin-product-actions .reject-button {
+    flex: 1 1 100px;
+    padding: 10px 12px;
+}
+
+@media (max-width: 380px) {
+    #pendingProducts .admin-product-actions .approve-button,
+    #pendingProducts .admin-product-actions .reject-button {
+        flex: 1 1 100%;
+    }
+}
