@@ -669,6 +669,13 @@ async function renderAdminCustomers() {
             const card = document.createElement("div");
             card.className = "product-card";
 
+            if (
+                customer.membership_type === "premium" &&
+                customer.membership_status === "active"
+            ) {
+                card.classList.add("premium-membership-card");
+            }
+
             const name = document.createElement("h3");
             name.textContent = customer.full_name;
 

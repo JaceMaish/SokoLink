@@ -67,13 +67,19 @@ document.addEventListener("DOMContentLoaded", () => {
             user.profileImage || defaultPicture;
     // Load membership information
 const membershipType = user.membershipType || "standard";
+const membershipStatus = user.membershipStatus || "active";
+
+document.getElementById("membershipCard").classList.toggle(
+    "premium-membership-card",
+    membershipType === "premium" && membershipStatus === "active"
+);
 
 document.getElementById("membershipType").textContent =
     membershipType === "premium" ? "BLYCESS Premium" : "Standard";
 
 document.getElementById("membershipStatus").textContent =
     membershipType === "premium"
-        ? (user.membershipStatus || "active")
+        ? membershipStatus
         : "Active";
 
 document.getElementById("membershipExpiry").textContent =
