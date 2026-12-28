@@ -684,17 +684,62 @@ app.post("/api/admin/login", (req, res) => {
 });
 
 // ------------------------------------------
+// ADMIN VIEW REGISTERED CUSTOMERS
+// ------------------------------------------
+
+app.get("/api/admin/customers", requireAdmin, async (req, res) => {
+    try {
+        const [customers] = await pool.execute(
+            `SELECT id, full_name, email, phone, created_at
+             FROM users
+             ORDER BY created_at DESC`
+        );
+
+        res.json(customers);
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not load registered customers."
+        });
+    }
+});
+
+// ------------------------------------------
 // ADMIN VIEW PRODUCTS
 // ------------------------------------------
 
 app.get("/api/admin/products", requireAdmin, async (req, res) => {
     try {
         const status = req.query.status;
-        let sql = "SELECT * FROM products ORDER BY created_at DESC";
+
+        let sql = `
+            SELECT
+                p.*,
+                u.full_name AS customer_name,
+                u.email AS customer_email,
+                u.phone AS customer_phone
+            FROM products p
+            LEFT JOIN users u ON p.user_id = u.id
+            ORDER BY p.created_at DESC
+        `;
+
         let params = [];
 
         if (["pending", "approved", "rejected"].includes(status)) {
-            sql = "SELECT * FROM products WHERE status = ? ORDER BY created_at DESC";
+            sql = `
+                SELECT
+                    p.*,
+                    u.full_name AS customer_name,
+                    u.email AS customer_email,
+                    u.phone AS customer_phone
+                FROM products p
+                LEFT JOIN users u ON p.user_id = u.id
+                WHERE p.status = ?
+                ORDER BY p.created_at DESC
+            `;
+
             params = [status];
         }
 

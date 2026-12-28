@@ -635,6 +635,57 @@ function setupAdminPage() {
     if (!document.getElementById("pendingProducts")) return;
 
     renderAdminProducts();
+    renderAdminCustomers();
+
+}
+
+async function renderAdminCustomers() {
+    const container = document.getElementById("registeredCustomers");
+    const count = document.getElementById("customerCount");
+
+    if (!container) return;
+
+    container.textContent = "Loading registered customers...";
+
+    try {
+        const customers = await adminRequest("/admin/customers");
+
+        if (count) {
+            count.textContent = customers.length;
+        }
+
+        container.innerHTML = "";
+
+        if (customers.length === 0) {
+            container.textContent = "No registered customers yet.";
+            return;
+        }
+
+        customers.forEach(customer => {
+            const card = document.createElement("div");
+            card.className = "product-card";
+
+            const name = document.createElement("h3");
+            name.textContent = customer.full_name;
+
+            const email = document.createElement("p");
+            email.textContent = "Email: " + customer.email;
+
+            const phone = document.createElement("p");
+            phone.textContent = "Phone: " + customer.phone;
+
+            const date = document.createElement("p");
+            date.textContent =
+                "Registered: " +
+                new Date(customer.created_at).toLocaleDateString();
+
+            card.append(name, email, phone, date);
+            container.appendChild(card);
+        });
+
+    } catch (error) {
+        container.textContent = error.message;
+    }
 }
 
 async function updateProductStatus(id, status) {
