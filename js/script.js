@@ -682,9 +682,112 @@ async function renderAdminCustomers() {
             date.textContent =
                 "Registered: " +
                 new Date(customer.created_at).toLocaleDateString();
+         const membership = document.createElement("p");
+membership.textContent =
+    "Membership: " +
+    (customer.membership_type === "premium"
+        ? "BLYCESS Premium"
+        : "Standard");
 
-            card.append(name, email, phone, date);
-            container.appendChild(card);
+const status = document.createElement("p");
+status.textContent =
+    "Membership status: " +
+    (customer.membership_status || "active");
+
+const expiry = document.createElement("p");
+expiry.textContent =
+    "Expiry date: " +
+    (customer.membership_expires_at
+        ? new Date(customer.membership_expires_at).toLocaleDateString()
+        : "Not applicable");
+
+const controls = document.createElement("div");
+            controls.className = "membership-controls";
+
+            const plan = document.createElement("select");
+            plan.innerHTML = `
+                <option value="monthly">Premium Monthly</option>
+                <option value="yearly">Premium Yearly</option>
+            `;
+
+            const verificationLabel = document.createElement("label");
+            const verification = document.createElement("input");
+            verification.type = "checkbox";
+            verificationLabel.className = "membership-verification";
+            verificationLabel.append(verification, document.createTextNode(" Payment independently verified"));
+
+            const activate = document.createElement("button");
+            activate.type = "button";
+            activate.className = "membership-activate";
+            activate.textContent = "Activate Premium";
+
+            activate.addEventListener("click", async () => {
+                if (!verification.checked) {
+                    alert("Confirm payment verification before activation.");
+                    return;
+                }
+
+                if (!confirm("Activate Premium for " + customer.full_name + "?")) return;
+
+                try {
+                    const result = await adminRequest("/admin/customers/" + customer.id + "/membership", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            membershipType: "premium",
+                            plan: plan.value,
+                            paymentVerified: true
+                        })
+                    });
+
+                    alert(result.message);
+                    await renderAdminCustomers();
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+
+            const revoke = document.createElement("button");
+            revoke.type = "button";
+            revoke.className = "membership-revoke";
+            revoke.textContent = "Return to Standard";
+
+            revoke.addEventListener("click", async () => {
+                if (!confirm("Return " + customer.full_name + " to Standard membership?")) return;
+
+                try {
+                    const result = await adminRequest("/admin/customers/" + customer.id + "/membership", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ membershipType: "standard" })
+                    });
+
+                    alert(result.message);
+                    await renderAdminCustomers();
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+
+            controls.append(plan, verificationLabel, activate, revoke);
+            const customerInfo = document.createElement("div");
+            customerInfo.className = "customer-info";
+
+            const membershipDetails = document.createElement("div");
+            membershipDetails.className = "membership-details";
+
+            membershipDetails.append(membership, status, expiry);
+
+            controls.className = "membership-controls";
+
+            customerInfo.append(name, email, phone, date);
+
+            card.append(
+                customerInfo,
+                membershipDetails,
+                controls
+            );
+container.appendChild(card);
         });
 
     } catch (error) {

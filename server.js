@@ -319,11 +319,22 @@ app.post("/api/auth/login", async (req, res) => {
 
 app.get("/api/auth/me", requireUser, async (req, res) => {
     try {
+        await pool.execute(
+            `UPDATE users
+             SET membership_type = 'standard',
+                 membership_status = 'expired'
+             WHERE id = ?
+               AND membership_type = 'premium'
+               AND membership_expires_at IS NOT NULL
+               AND membership_expires_at <= NOW()`,
+            [req.userId]
+        );
+
         const [users] = await pool.execute(
             `SELECT id, full_name, email, phone,
                     created_at, profile_image,
-                 membership_type, membership_status,
-        membership_expires_at
+                    membership_type, membership_status,
+                    membership_expires_at
              FROM users
              WHERE id = ?
              LIMIT 1`,
@@ -345,10 +356,9 @@ app.get("/api/auth/me", requireUser, async (req, res) => {
             phone: user.phone,
             createdAt: user.created_at,
             profileImage: user.profile_image,
-            
-    membershipType: user.membership_type,
-    membershipStatus: user.membership_status,
-    membershipExpiresAt: user.membership_expires_at
+            membershipType: user.membership_type,
+            membershipStatus: user.membership_status,
+            membershipExpiresAt: user.membership_expires_at
         });
 
     } catch (error) {
@@ -696,9 +706,17 @@ app.post("/api/admin/login", (req, res) => {
 app.get("/api/admin/customers", requireAdmin, async (req, res) => {
     try {
         const [customers] = await pool.execute(
-            `SELECT id, full_name, email, phone, created_at
-             FROM users
-             ORDER BY created_at DESC`
+           `SELECT
+    id,
+    full_name,
+    email,
+    phone,
+    created_at,
+    membership_type,
+    membership_status,
+    membership_expires_at
+ FROM users
+ ORDER BY created_at DESC`
         );
 
         res.json(customers);
@@ -713,6 +731,73 @@ app.get("/api/admin/customers", requireAdmin, async (req, res) => {
 });
 
 // ------------------------------------------
+// ------------------------------------------
+// ADMIN MANAGE CUSTOMER MEMBERSHIP
+// ------------------------------------------
+
+app.patch("/api/admin/customers/:id/membership", requireAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { membershipType, plan, paymentVerified } = req.body;
+
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ message: "Invalid customer ID." });
+        }
+
+        if (!["premium", "standard"].includes(membershipType)) {
+            return res.status(400).json({ message: "Invalid membership type." });
+        }
+
+        const [customers] = await pool.execute(
+            "SELECT id FROM users WHERE id = ?", [id]
+        );
+
+        if (customers.length === 0) {
+            return res.status(404).json({ message: "Customer not found." });
+        }
+
+        if (membershipType === "premium") {
+            if (paymentVerified !== true) {
+                return res.status(400).json({
+                    message: "Payment must be verified before activation."
+                });
+            }
+
+            const durations = { monthly: 30, yearly: 365 };
+
+            if (!durations[plan]) {
+                return res.status(400).json({ message: "Invalid Premium plan." });
+            }
+
+            await pool.execute(
+                "UPDATE users SET membership_type = ?, membership_status = ?, membership_expires_at = DATE_ADD(CASE WHEN membership_type = ? AND membership_status = ? AND membership_expires_at > NOW() THEN membership_expires_at ELSE NOW() END, INTERVAL ? DAY) WHERE id = ?",
+                ["premium", "active", "premium", "active", durations[plan], id]
+            );
+
+            return res.json({
+                message: "Premium membership activated successfully."
+            });
+        }
+
+        await pool.execute(
+            "UPDATE users SET membership_type = ?, membership_status = ?, membership_expires_at = NULL WHERE id = ?",
+            ["standard", "active", id]
+        );
+
+        res.json({
+            message: "Customer returned to Standard membership."
+        });
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Could not update customer membership."
+        });
+    }
+});
+
+// ------------------------------------------
+
 // ADMIN VIEW PRODUCTS
 // ------------------------------------------
 

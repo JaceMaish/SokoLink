@@ -834,3 +834,227 @@ button {
         font-size: 28px;
     }
 }
+
+/* BLYCESS ADMIN MEMBERSHIP CONTROLS */
+
+
+/* BLYCESS ADMIN MEMBERSHIP CONTROLS */
+
+.membership-details {
+    margin: 18px 0;
+    padding: 16px;
+    background: #f8f7fc;
+    border: 1px solid #e9e5f2;
+    border-radius: 12px;
+}
+
+.membership-details p {
+    margin: 8px 0;
+    font-size: 14px;
+    color: #555;
+}
+
+.membership-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid #eee;
+}
+
+.membership-controls select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: white;
+    font-size: 14px;
+}
+
+.membership-verification {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 13px;
+    color: #555;
+    line-height: 1.5;
+}
+
+.membership-verification input {
+    margin-top: 3px;
+    accent-color: var(--purple);
+}
+
+.membership-activate {
+    width: 100%;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    background: var(--purple);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.membership-activate:hover {
+    opacity: 0.9;
+}
+
+.membership-revoke {
+    width: 100%;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 11px;
+    background: white;
+    color: #555;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.membership-revoke:hover {
+    background: #f8f8f8;
+}
+
+@media (max-width: 600px) {
+    .membership-controls {
+        gap: 10px;
+    }
+}
+
+/* BLYCESS PROFESSIONAL CUSTOMER CARDS */
+
+/* BLYCESS CUSTOMER CARD LAYOUT FIX */
+
+/* BLYCESS CUSTOMER CARD BUTTON FIX */
+
+
+/* BLYCESS REGISTERED CUSTOMERS - FINAL LAYOUT */
+
+#registeredCustomers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    width: 100%;
+    align-items: stretch;
+}
+
+#registeredCustomers .product-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    transform: none;
+}
+
+#registeredCustomers .customer-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+#registeredCustomers .customer-info h3 {
+    margin: 0 0 5px;
+    font-size: 18px;
+}
+
+#registeredCustomers .customer-info p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+#registeredCustomers .membership-details {
+    margin: 0;
+    padding: 14px;
+    border-radius: 10px;
+}
+
+#registeredCustomers .membership-details p {
+    margin: 7px 0;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#registeredCustomers .membership-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding-top: 14px;
+    border-top: 1px solid #eee;
+}
+
+#registeredCustomers .membership-controls select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid #ded9e8;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+#registeredCustomers .membership-verification {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#registeredCustomers .membership-verification input {
+    flex-shrink: 0;
+}
+
+#registeredCustomers .membership-activate,
+#registeredCustomers .membership-revoke {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 125px;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    margin: 0;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+    cursor: pointer;
+}
+
+#registeredCustomers .membership-activate {
+    background: var(--purple);
+    color: white;
+    border: none;
+}
+
+#registeredCustomers .membership-revoke {
+    background: white;
+    color: #555;
+    border: 1px solid #ddd;
+}
+
+@media (max-width: 750px) {
+    #registeredCustomers {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 380px) {
+    #registeredCustomers .membership-activate,
+    #registeredCustomers .membership-revoke {
+        width: 100%;
+    }
+}
