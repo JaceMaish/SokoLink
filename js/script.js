@@ -756,7 +756,7 @@ const controls = document.createElement("div");
 
             const revoke = document.createElement("button");
             revoke.type = "button";
-            revoke.className = "membership-revoke";
+            revoke.className = "membership-revoke membership-standard";
             revoke.textContent = "Return to Standard";
 
             revoke.addEventListener("click", async () => {
@@ -794,8 +794,8 @@ const controls = document.createElement("div");
             const accountToggle = document.createElement("button");
             accountToggle.type = "button";
             accountToggle.className = deactivated
-                ? "membership-activate"
-                : "membership-revoke";
+                ? "membership-activate account-reactivate"
+                : "membership-revoke account-deactivate";
             accountToggle.textContent = deactivated
                 ? "Reactivate Account"
                 : "Deactivate Account";

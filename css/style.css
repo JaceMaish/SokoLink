@@ -1331,3 +1331,115 @@ button {
         flex: 1 1 100%;
     }
 }
+
+
+/* BLYCESS MEMBERSHIP BUTTON COLOURS ONLY */
+#registeredCustomers .membership-standard {
+    background: #198754;
+    color: #fff;
+    border-color: #198754;
+}
+
+#registeredCustomers .account-deactivate {
+    background: #dc3545;
+    color: #fff;
+    border-color: #dc3545;
+}
+
+#registeredCustomers .account-reactivate {
+    background: #198754;
+    color: #fff;
+    border-color: #198754;
+}
+
+
+/* BLYCESS CUSTOMER ACTION BUTTONS - FINAL DESIGN */
+
+#registeredCustomers .membership-controls {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+}
+
+#registeredCustomers .membership-controls select,
+#registeredCustomers .membership-controls .membership-verification {
+    flex: 1 1 100%;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+#registeredCustomers .membership-controls button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: auto !important;
+    min-width: 0;
+    min-height: 44px;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 11px 16px !important;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    white-space: normal;
+    cursor: pointer;
+}
+
+/* Premium */
+#registeredCustomers .membership-controls .membership-activate {
+    flex: 1 1 145px;
+    background: #6425c5 !important;
+    color: white !important;
+    border: 1px solid #6425c5 !important;
+}
+
+/* Return to Standard */
+#registeredCustomers .membership-controls .membership-standard {
+    flex: 1 1 145px;
+    background: #198754 !important;
+    color: white !important;
+    border: 1px solid #198754 !important;
+}
+
+/* Deactivate and Reactivate */
+#registeredCustomers .membership-controls .account-deactivate,
+#registeredCustomers .membership-controls .account-reactivate {
+    flex: 1 1 100%;
+}
+
+#registeredCustomers .membership-controls .account-deactivate {
+    background: #dc3545 !important;
+    color: white !important;
+    border: 1px solid #dc3545 !important;
+}
+
+#registeredCustomers .membership-controls .account-reactivate {
+    background: #198754 !important;
+    color: white !important;
+    border: 1px solid #198754 !important;
+}
+
+#registeredCustomers .membership-controls .membership-activate:hover {
+    background: #5120a0 !important;
+}
+
+#registeredCustomers .membership-controls .membership-standard:hover,
+#registeredCustomers .membership-controls .account-reactivate:hover {
+    background: #146c43 !important;
+}
+
+#registeredCustomers .membership-controls .account-deactivate:hover {
+    background: #b02a37 !important;
+}
+
+@media (max-width: 380px) {
+    #registeredCustomers .membership-controls button {
+        flex-basis: 100%;
+    }
+}
