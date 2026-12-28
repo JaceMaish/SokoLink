@@ -28,7 +28,11 @@ function normalizeProduct(product) {
         phone: product.seller_phone || "",
         image: product.image_data || "",
         status: product.status,
-        date: product.created_at
+        date: product.created_at,
+        // Advertiser details for admin dashboard
+        customerName: product.customer_name || "Unknown customer",
+        customerEmail: product.customer_email || "Not available",
+        customerPhone: product.customer_phone || "Not available"
     };
 }
 
@@ -755,7 +759,23 @@ async function renderAdminProducts() {
 
         pending.forEach(product => {
             const card = createProductCard(product);
+            const owner = document.createElement("div");
+owner.className = "product-details";
 
+const ownerHeading = document.createElement("h4");
+ownerHeading.textContent = "Advertiser Details";
+
+const ownerName = document.createElement("p");
+ownerName.textContent = "Name: " + product.customerName;
+
+const ownerEmail = document.createElement("p");
+ownerEmail.textContent = "Email: " + product.customerEmail;
+
+const ownerPhone = document.createElement("p");
+ownerPhone.textContent = "Phone: " + product.customerPhone;
+
+owner.append(ownerHeading, ownerName, ownerEmail, ownerPhone);
+card.appendChild(owner);
             const approve = document.createElement("button");
             approve.textContent = "Approve";
             approve.className = "approve-button";
@@ -785,7 +805,23 @@ async function renderAdminProducts() {
 
             reviewed.forEach(product => {
                 const card = createProductCard(product);
+                const owner = document.createElement("div");
+owner.className = "product-details";
 
+const ownerHeading = document.createElement("h4");
+ownerHeading.textContent = "Advertiser Details";
+
+const ownerName = document.createElement("p");
+ownerName.textContent = "Name: " + product.customerName;
+
+const ownerEmail = document.createElement("p");
+ownerEmail.textContent = "Email: " + product.customerEmail;
+
+const ownerPhone = document.createElement("p");
+ownerPhone.textContent = "Phone: " + product.customerPhone;
+
+owner.append(ownerHeading, ownerName, ownerEmail, ownerPhone);
+card.appendChild(owner);
                 const status = document.createElement("p");
                 status.textContent = "Status: " + product.status;
                 status.className = "product-status";
