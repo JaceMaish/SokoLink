@@ -32,7 +32,20 @@
         <a href="sell.html" class="primary-button">Advertise a Product</a>
         <a href="marketplace.html" class="primary-button">Visit Marketplace</a>
     </div>
+
+    <div class="account-tab-navigation" role="tablist" aria-label="Account sections">
+        <button type="button" class="account-tab active" id="profileTab"
+            role="tab" aria-selected="true" aria-controls="profilePanel">
+            My Profile
+        </button>
+        <button type="button" class="account-tab" id="productsTab"
+            role="tab" aria-selected="false" aria-controls="productsPanel">
+            Account &amp; Products
+        </button>
+    </div>
 </section>
+
+<div class="account-tab-panel" id="profilePanel" role="tabpanel" aria-labelledby="profileTab">
 
 <!-- PROFILE PICTURE -->
 
@@ -147,6 +160,11 @@
     </form>
 </section>
 
+</div>
+
+<div class="account-tab-panel" id="productsPanel" role="tabpanel"
+    aria-labelledby="productsTab" hidden>
+
 <!-- CHANGE PASSWORD -->
 
 <section class="section">
@@ -183,6 +201,8 @@
     <p id="productsMessage"></p>
 </section>
 
+</div>
+
 <footer class="footer">
     <h2>BLYCESS</h2>
     <p>Everything within reach.</p>
@@ -191,5 +211,31 @@
 </footer>
 
 <script src="js/account.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const profileTab = document.getElementById("profileTab");
+    const productsTab = document.getElementById("productsTab");
+    const profilePanel = document.getElementById("profilePanel");
+    const productsPanel = document.getElementById("productsPanel");
+
+    function showAccountTab(selected) {
+        const showProfile = selected === "profile";
+
+        profilePanel.hidden = !showProfile;
+        productsPanel.hidden = showProfile;
+
+        profileTab.classList.toggle("active", showProfile);
+        productsTab.classList.toggle("active", !showProfile);
+
+        profileTab.setAttribute("aria-selected", String(showProfile));
+        productsTab.setAttribute("aria-selected", String(!showProfile));
+    }
+
+    profileTab.addEventListener("click", () => showAccountTab("profile"));
+    productsTab.addEventListener("click", () => showAccountTab("products"));
+});
+</script>
+
 </body>
 </html>

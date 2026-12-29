@@ -1443,3 +1443,61 @@ button {
         flex-basis: 100%;
     }
 }
+
+
+/* BLYCESS MY ACCOUNT - TWO TAB LAYOUT */
+
+.account-tab-navigation {
+    display: flex;
+    gap: 12px;
+    margin-top: 30px;
+    padding: 8px;
+    background: #f3effb;
+    border-radius: 12px;
+    max-width: 650px;
+}
+
+.account-tab {
+    flex: 1;
+    padding: 15px 20px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dark);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.account-tab:hover {
+    background: #e8defa;
+    color: var(--purple);
+}
+
+.account-tab.active {
+    background: var(--purple);
+    color: white;
+    box-shadow: 0 3px 10px #00000014;
+}
+
+.account-tab-panel[hidden] {
+    display: none !important;
+}
+
+.account-tab-panel > .section {
+    padding-top: 35px;
+    padding-bottom: 35px;
+}
+
+@media (max-width: 600px) {
+    .account-tab-navigation {
+        gap: 6px;
+        padding: 6px;
+    }
+
+    .account-tab {
+        padding: 12px 8px;
+        font-size: 13px;
+    }
+}
