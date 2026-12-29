@@ -1671,3 +1671,45 @@ button {
         padding: 15px;
     }
 }
+
+
+/* ==========================================
+   BLYCESS WISHLIST BUTTON
+========================================== */
+
+.wishlist-button {
+    display: block;
+    width: 100%;
+    padding: 11px 14px;
+    margin-top: 12px;
+    border: 1px solid #6b35b5;
+    border-radius: 8px;
+    background: #f3edff;
+    color: #54249b;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease,
+                transform 0.2s ease;
+}
+
+.wishlist-button:hover {
+    background: #e6d8ff;
+    transform: translateY(-1px);
+}
+
+.wishlist-button.is-saved {
+    background: #6425a8;
+    color: white;
+    border-color: #6425a8;
+}
+
+.wishlist-button.is-saved:hover {
+    background: #4f198b;
+}
+
+.wishlist-button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+    transform: none;
+}

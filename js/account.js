@@ -402,9 +402,103 @@ async function loadMyProducts() {
         message.textContent = error.message;
     }
 }
+// --------------------------------------
+// LOAD CUSTOMER WISHLIST
+// --------------------------------------
+
+async function loadWishlist() {
+    const container = document.getElementById("wishlistProducts");
+    const message = document.getElementById("wishlistMessage");
+
+    if (!container || !message) return;
+
+    container.textContent = "Loading your wishlist...";
+    message.textContent = "";
+
+    try {
+        const products = await request("/auth/wishlist");
+
+        container.innerHTML = "";
+
+        if (products.length === 0) {
+            container.textContent = "You have not saved any products yet.";
+            return;
+        }
+
+        products.forEach(product => {
+            const card = document.createElement("div");
+            card.className = "product-card";
+
+            if (product.image_data) {
+                const image = document.createElement("img");
+                image.src = product.image_data;
+                image.alt = product.name || "Product";
+                image.className = "product-image";
+                card.appendChild(image);
+            }
+
+            const details = document.createElement("div");
+            details.className = "product-details";
+
+            const name = document.createElement("h3");
+            name.textContent = product.name || "Unnamed product";
+
+            const price = document.createElement("p");
+            price.className = "product-price";
+            price.textContent =
+                "KSh " + Number(product.price).toLocaleString("en-KE");
+
+            const category = document.createElement("p");
+            category.textContent = "Category: " + (product.category || "Other");
+
+            const location = document.createElement("p");
+            location.textContent =
+                "Location: " + (product.location || "Not specified");
+
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "wishlist-button is-saved";
+            removeButton.textContent = "♥ Remove from Wishlist";
+
+            removeButton.addEventListener("click", async () => {
+                removeButton.disabled = true;
+
+                try {
+                    await request(
+                        "/auth/wishlist/" + encodeURIComponent(product.id),
+                        { method: "DELETE" }
+                    );
+
+                    card.remove();
+
+                    if (!container.querySelector(".product-card")) {
+                        container.textContent =
+                            "You have not saved any products yet.";
+                    }
+
+                    message.textContent = "Product removed from your wishlist.";
+                    message.style.color = "green";
+                } catch (error) {
+                    message.textContent = error.message;
+                    message.style.color = "red";
+                    removeButton.disabled = false;
+                }
+            });
+
+            details.append(name, price, category, location, removeButton);
+            card.appendChild(details);
+            container.appendChild(card);
+        });
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
     loadProfile().catch(error => {
         showMessage("profileMessage", error.message, true);
     });
 
     loadMyProducts();
+    loadWishlist();
 });

@@ -12,6 +12,7 @@ const TARGET_IMAGE_SIZE = 3 * 1024 * 1024;
 
 let allProducts = [];
 let activeCategory = "All";
+let savedProductIds = new Set();
 
 // ------------------------------------------
 // Convert database products into card format
@@ -236,12 +237,66 @@ function createProductCard(product) {
         contact.textContent = "Seller contact unavailable";
     }
 
+    const wishlistButton = document.createElement("button");
+    wishlistButton.type = "button";
+    wishlistButton.className = "wishlist-button";
+
+    function updateWishlistButton() {
+        const isSaved = savedProductIds.has(Number(product.id));
+        wishlistButton.textContent = isSaved
+            ? "♥ Saved to Wishlist"
+            : "♡ Save to Wishlist";
+        wishlistButton.classList.toggle("is-saved", isSaved);
+        wishlistButton.setAttribute("aria-pressed", String(isSaved));
+    }
+
+    updateWishlistButton();
+
+    wishlistButton.addEventListener("click", async () => {
+        const token = localStorage.getItem("blycess_token");
+
+        if (!token) {
+            window.location.href = "login.html";
+            return;
+        }
+
+        const productId = Number(product.id);
+        const isSaved = savedProductIds.has(productId);
+
+        wishlistButton.disabled = true;
+
+        try {
+            await apiRequest(
+                "/auth/wishlist/" + encodeURIComponent(productId),
+                {
+                    method: isSaved ? "DELETE" : "POST",
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            if (isSaved) {
+                savedProductIds.delete(productId);
+            } else {
+                savedProductIds.add(productId);
+            }
+
+            updateWishlistButton();
+        } catch (error) {
+            alert(error.message || "Could not update your wishlist.");
+        } finally {
+            wishlistButton.disabled = false;
+        }
+    });
+
     details.append(
         name,
         price,
         location,
         category,
         description,
+        wishlistButton,
         contact
     );
 
@@ -281,8 +336,32 @@ function displayProducts(products) {
 // Load approved products
 // ------------------------------------------
 
+async function loadWishlistIds() {
+    const token = localStorage.getItem("blycess_token");
+
+    savedProductIds.clear();
+
+    if (!token) return;
+
+    try {
+        const products = await apiRequest("/auth/wishlist", {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        products.forEach(product => {
+            savedProductIds.add(Number(product.id));
+        });
+    } catch (error) {
+        console.error("Could not load wishlist:", error);
+    }
+}
+
 async function loadProducts() {
     try {
+        await loadWishlistIds();
+
         const data = await apiRequest("/products");
 
         allProducts = data.map(normalizeProduct);

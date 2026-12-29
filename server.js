@@ -661,6 +661,99 @@ app.get("/api/auth/my-products", requireUser, async (req, res) => {
     }
 });
 // ------------------------------------------
+// CUSTOMER WISHLIST
+// ------------------------------------------
+
+// LOAD SAVED PRODUCTS
+app.get("/api/auth/wishlist", requireUser, async (req, res) => {
+    try {
+        const [products] = await pool.execute(
+            `SELECT p.id, p.name, p.price, p.category, p.description,
+                    p.location, p.seller_phone, p.image_data,
+                    p.status, p.created_at, sp.created_at AS saved_at
+             FROM saved_products sp
+             INNER JOIN products p ON p.id = sp.product_id
+             WHERE sp.user_id = ?
+             ORDER BY sp.created_at DESC`,
+            [req.userId]
+        );
+
+        res.json(products);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Could not load your wishlist."
+        });
+    }
+});
+
+// SAVE AN APPROVED PRODUCT
+app.post("/api/auth/wishlist/:productId", requireUser, async (req, res) => {
+    try {
+        const productId = Number(req.params.productId);
+
+        if (!Number.isSafeInteger(productId) || productId <= 0) {
+            return res.status(400).json({
+                message: "Invalid product ID."
+            });
+        }
+
+        const [products] = await pool.execute(
+            "SELECT id FROM products WHERE id = ? AND status = ?",
+            [productId, "approved"]
+        );
+
+        if (products.length === 0) {
+            return res.status(404).json({
+                message: "This product is unavailable."
+            });
+        }
+
+        await pool.execute(
+            `INSERT IGNORE INTO saved_products (user_id, product_id)
+             VALUES (?, ?)`,
+            [req.userId, productId]
+        );
+
+        res.status(200).json({
+            message: "Product saved to your wishlist."
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Could not save this product."
+        });
+    }
+});
+
+// REMOVE A SAVED PRODUCT
+app.delete("/api/auth/wishlist/:productId", requireUser, async (req, res) => {
+    try {
+        const productId = Number(req.params.productId);
+
+        if (!Number.isSafeInteger(productId) || productId <= 0) {
+            return res.status(400).json({
+                message: "Invalid product ID."
+            });
+        }
+
+        await pool.execute(
+            "DELETE FROM saved_products WHERE user_id = ? AND product_id = ?",
+            [req.userId, productId]
+        );
+
+        res.json({
+            message: "Product removed from your wishlist."
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Could not remove this product."
+        });
+    }
+});
+
+// ------------------------------------------
 // PUBLIC MARKETPLACE
 // ------------------------------------------
 
