@@ -308,37 +308,80 @@ async function loadProducts() {
 function setupProductPage() {
     loadProducts();
 
-    const searchInput = document.getElementById("searchInput");
+    const filterInputs = [
+        "searchInput",
+        "locationFilter",
+        "minPriceFilter",
+        "maxPriceFilter"
+    ];
 
-    if (searchInput) {
-        searchInput.addEventListener("input", applyProductFilters);
-    }
+    filterInputs.forEach(id => {
+        const input = document.getElementById(id);
+
+        if (input) {
+            input.addEventListener("input", applyProductFilters);
+        }
+    });
 }
 
 // ------------------------------------------
-// Search and category filters
+// Search and advanced product filters
 // ------------------------------------------
 
 function applyProductFilters() {
     const searchInput = document.getElementById("searchInput");
+    const locationInput = document.getElementById("locationFilter");
+    const minPriceInput = document.getElementById("minPriceFilter");
+    const maxPriceInput = document.getElementById("maxPriceFilter");
 
     const search = searchInput
         ? searchInput.value.toLowerCase().trim()
         : "";
 
+    const locationSearch = locationInput
+        ? locationInput.value.toLowerCase().trim()
+        : "";
+
+    const minPrice = minPriceInput && minPriceInput.value !== ""
+        ? Number(minPriceInput.value)
+        : null;
+
+    const maxPrice = maxPriceInput && maxPriceInput.value !== ""
+        ? Number(maxPriceInput.value)
+        : null;
+
     const filtered = allProducts.filter(product => {
+        const productName = (product.name || "").toLowerCase();
+        const productCategory = (product.category || "").toLowerCase();
+        const productLocation = (product.location || "").toLowerCase();
+        const productPrice = Number(product.price);
+
         const matchesSearch =
-            (product.name || "").toLowerCase().includes(search) ||
-            (product.category || "").toLowerCase().includes(search) ||
-            (product.location || "").toLowerCase().includes(search);
+            productName.includes(search) ||
+            productCategory.includes(search) ||
+            productLocation.includes(search);
 
         const matchesCategory =
             activeCategory === "All" ||
             activeCategory === "All Items" ||
-            (product.category || "").toLowerCase() ===
-            activeCategory.toLowerCase();
+            productCategory === activeCategory.toLowerCase();
 
-        return matchesSearch && matchesCategory;
+        const matchesLocation =
+            productLocation.includes(locationSearch);
+
+        const matchesMinPrice =
+            minPrice === null ||
+            (Number.isFinite(productPrice) && productPrice >= minPrice);
+
+        const matchesMaxPrice =
+            maxPrice === null ||
+            (Number.isFinite(productPrice) && productPrice <= maxPrice);
+
+        return matchesSearch &&
+            matchesCategory &&
+            matchesLocation &&
+            matchesMinPrice &&
+            matchesMaxPrice;
     });
 
     displayProducts(filtered);
@@ -350,6 +393,23 @@ function searchProducts() {
 
 function filterCategory(category) {
     activeCategory = category;
+    applyProductFilters();
+}
+
+function clearProductFilters() {
+    const filterIds = [
+        "searchInput",
+        "locationFilter",
+        "minPriceFilter",
+        "maxPriceFilter"
+    ];
+
+    filterIds.forEach(id => {
+        const input = document.getElementById(id);
+        if (input) input.value = "";
+    });
+
+    activeCategory = "All";
     applyProductFilters();
 }
 

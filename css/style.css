@@ -1589,3 +1589,85 @@ button {
     font-size: 13px;
     line-height: 1.5;
 }
+
+
+
+/* BLYCESS ADVANCED MARKETPLACE FILTERS */
+
+.advanced-filters {
+    background: #faf8ff;
+    border: 1px solid #e9ddfa;
+    border-radius: 14px;
+    padding: 20px;
+    margin: 20px 0 25px;
+}
+
+.filter-heading h3 {
+    color: var(--dark-purple);
+    font-size: 18px;
+    margin-bottom: 5px;
+}
+
+.filter-heading p {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+.filter-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    gap: 12px;
+    align-items: center;
+}
+
+.filter-fields input {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #e2d6f4;
+    border-radius: 8px;
+    background: white;
+    color: #302047;
+    outline: none;
+}
+
+.filter-fields input:focus {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px #6425c51a;
+}
+
+.filter-fields button {
+    padding: 12px 17px;
+    border: none;
+    border-radius: 8px;
+    background: var(--purple);
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.filter-fields button:hover {
+    background: var(--dark-purple);
+}
+
+@media (max-width: 700px) {
+    .filter-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .filter-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .filter-fields button {
+        width: 100%;
+    }
+
+    .advanced-filters {
+        padding: 15px;
+    }
+}

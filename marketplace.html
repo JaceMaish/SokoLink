@@ -38,6 +38,46 @@
             </button>
         </div>
 
+        <div class="advanced-filters">
+            <div class="filter-heading">
+                <h3>Refine Your Search</h3>
+                <p>Find products that match your preferences.</p>
+            </div>
+
+            <div class="filter-fields">
+                <input
+                    type="text"
+                    id="locationFilter"
+                    placeholder="Filter by location..."
+                    aria-label="Filter by location"
+                >
+
+                <input
+                    type="number"
+                    id="minPriceFilter"
+                    placeholder="Minimum price (KSh)"
+                    min="0"
+                    aria-label="Minimum price"
+                >
+
+                <input
+                    type="number"
+                    id="maxPriceFilter"
+                    placeholder="Maximum price (KSh)"
+                    min="0"
+                    aria-label="Maximum price"
+                >
+
+                <button
+                    type="button"
+                    id="clearFiltersButton"
+                    onclick="clearProductFilters()"
+                >
+                    Clear Filters
+                </button>
+            </div>
+        </div>
+
         <div class="categories">
             <button onclick="filterCategory('All')">All</button>
             <button onclick="filterCategory('Electronics')">Electronics</button>
