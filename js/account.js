@@ -330,8 +330,7 @@ async function loadMyProducts() {
 
         if (products.length === 0) {
             container.textContent =
-                "You haven't submitted any advertisements yet.";
-
+                "You have not submitted any advertisements yet.";
             return;
         }
 
@@ -362,12 +361,38 @@ async function loadMyProducts() {
             location.textContent =
                 "Location: " + (product.location || "Not specified");
 
-            const status = document.createElement("p");
-            status.className = "product-status";
-            status.textContent =
-                "Approval status: " + product.status.toUpperCase();
+            const statusInfo = {
+                pending: {
+                    label: "Pending Review",
+                    explanation: "Your advert is waiting for admin review."
+                },
+                approved: {
+                    label: "Approved",
+                    explanation: "Your advert is approved and visible on the marketplace."
+                },
+                rejected: {
+                    label: "Not Approved",
+                    explanation: "Your advert was not approved. Please review it before submitting another."
+                }
+            };
 
-            details.append(name, price, category, location, status);
+            const currentStatus = String(product.status || "pending").toLowerCase();
+            const statusData = statusInfo[currentStatus] || statusInfo.pending;
+
+            const statusBox = document.createElement("div");
+            statusBox.className = "product-status-box";
+
+            const statusBadge = document.createElement("span");
+            statusBadge.className = "product-status product-status-" +
+                (statusInfo[currentStatus] ? currentStatus : "pending");
+            statusBadge.textContent = statusData.label;
+
+            const statusExplanation = document.createElement("p");
+            statusExplanation.className = "product-status-explanation";
+            statusExplanation.textContent = statusData.explanation;
+
+            statusBox.append(statusBadge, statusExplanation);
+            details.append(name, price, category, location, statusBox);
             card.append(image, details);
 
             container.appendChild(card);
