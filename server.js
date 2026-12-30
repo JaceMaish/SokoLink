@@ -756,6 +756,143 @@ app.delete("/api/auth/wishlist/:productId", requireUser, async (req, res) => {
 });
 
 // ------------------------------------------
+
+// ------------------------------------------
+// PRODUCT RATINGS AND REVIEWS
+// ------------------------------------------
+
+app.get("/api/products/:id/reviews", async (req, res) => {
+    try {
+        const productId = Number(req.params.id);
+
+        if (!Number.isSafeInteger(productId) || productId <= 0) {
+            return res.status(400).json({
+                message: "Invalid product ID."
+            });
+        }
+
+        const [products] = await pool.execute(
+            "SELECT id FROM products WHERE id = ? AND status = ?",
+            [productId, "approved"]
+        );
+
+        if (products.length === 0) {
+            return res.status(404).json({
+                message: "Product not found."
+            });
+        }
+
+        const [reviews] = await pool.execute(
+            `SELECT
+                r.id,
+                r.rating,
+                r.comment,
+                r.created_at,
+                u.full_name AS reviewer_name
+             FROM product_reviews r
+             INNER JOIN users u ON u.id = r.user_id
+             WHERE r.product_id = ?
+             ORDER BY r.created_at DESC`,
+            [productId]
+        );
+
+        const [summary] = await pool.execute(
+            `SELECT
+                COUNT(*) AS review_count,
+                COALESCE(AVG(rating), 0) AS average_rating
+             FROM product_reviews
+             WHERE product_id = ?`,
+            [productId]
+        );
+
+        res.json({
+            summary: summary[0],
+            reviews
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not load product reviews."
+        });
+    }
+});
+
+app.post("/api/products/:id/reviews", requireUser, async (req, res) => {
+    try {
+        const productId = Number(req.params.id);
+        const rating = Number(req.body.rating);
+        const comment = typeof req.body.comment === "string"
+            ? req.body.comment.trim()
+            : "";
+
+        if (!Number.isSafeInteger(productId) || productId <= 0) {
+            return res.status(400).json({
+                message: "Invalid product ID."
+            });
+        }
+
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+            return res.status(400).json({
+                message: "Rating must be between 1 and 5 stars."
+            });
+        }
+
+        if (comment.length > 2000) {
+            return res.status(400).json({
+                message: "Review must not exceed 2000 characters."
+            });
+        }
+
+        const [products] = await pool.execute(
+            `SELECT id, user_id
+             FROM products
+             WHERE id = ? AND status = ?`,
+            [productId, "approved"]
+        );
+
+        if (products.length === 0) {
+            return res.status(404).json({
+                message: "Product not found or not approved."
+            });
+        }
+
+        if (
+            products[0].user_id !== null &&
+            Number(products[0].user_id) === Number(req.userId)
+        ) {
+            return res.status(403).json({
+                message: "You cannot review your own product."
+            });
+        }
+
+        await pool.execute(
+            `INSERT INTO product_reviews
+                (product_id, user_id, rating, comment)
+             VALUES (?, ?, ?, ?)`,
+            [productId, req.userId, rating, comment || null]
+        );
+
+        res.status(201).json({
+            message: "Your review was submitted successfully."
+        });
+
+    } catch (error) {
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({
+                message: "You have already reviewed this product."
+            });
+        }
+
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not submit your review."
+        });
+    }
+});
+
 // PUBLIC MARKETPLACE
 // ------------------------------------------
 
@@ -773,6 +910,16 @@ app.get("/api/products", async (req, res) => {
                 p.image_data,
                 p.status,
                 p.created_at,
+                (
+                    SELECT COUNT(*)
+                    FROM product_reviews pr
+                    WHERE pr.product_id = p.id
+                ) AS review_count,
+                COALESCE((
+                    SELECT AVG(pr.rating)
+                    FROM product_reviews pr
+                    WHERE pr.product_id = p.id
+                ), 0) AS average_rating,
                 p.user_id AS seller_id,
                 u.full_name AS seller_name,
                 u.profile_image AS seller_profile_image,

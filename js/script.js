@@ -30,6 +30,8 @@ function normalizeProduct(product) {
         image: product.image_data || "",
         status: product.status,
         date: product.created_at,
+        reviewCount: Number(product.review_count || 0),
+        averageRating: Number(product.average_rating || 0),
         // Advertiser details for admin dashboard
         customerName: product.customer_name || "Unknown customer",
         customerEmail: product.customer_email || "Not available",
@@ -191,6 +193,188 @@ function formatPrice(price) {
 // Create product card
 // ------------------------------------------
 
+
+// ------------------------------------------
+// Product reviews
+// ------------------------------------------
+
+function createProductReviewsSection(product) {
+    const section = document.createElement("section");
+    section.className = "product-reviews";
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "reviews-toggle";
+    toggle.textContent = "Read reviews / Write a review";
+
+    const panel = document.createElement("div");
+    panel.className = "reviews-panel";
+    panel.hidden = true;
+
+    let loaded = false;
+
+    toggle.addEventListener("click", async () => {
+        panel.hidden = !panel.hidden;
+
+        if (panel.hidden || loaded) return;
+
+        panel.textContent = "Loading reviews...";
+
+        try {
+            const data = await apiRequest(
+                "/products/" + encodeURIComponent(product.id) + "/reviews"
+            );
+
+            panel.replaceChildren();
+
+            const summary = document.createElement("p");
+            summary.className = "reviews-summary";
+            summary.textContent = Number(data.summary?.review_count || 0) +
+                " reviews · " +
+                Number(data.summary?.average_rating || 0).toFixed(1) +
+                " / 5";
+
+            panel.appendChild(summary);
+
+            const reviews = Array.isArray(data.reviews) ? data.reviews : [];
+
+            if (!reviews.length) {
+                const empty = document.createElement("p");
+                empty.textContent = "No reviews yet. Be the first to review this product.";
+                panel.appendChild(empty);
+            }
+
+            reviews.forEach(review => {
+                const item = document.createElement("article");
+                item.className = "review-item";
+
+                const heading = document.createElement("strong");
+                heading.textContent = review.reviewer_name || "Customer";
+
+                const stars = document.createElement("span");
+                stars.className = "review-stars";
+                stars.textContent = " " +
+                    "★".repeat(Number(review.rating)) +
+                    "☆".repeat(5 - Number(review.rating));
+
+                const date = document.createElement("small");
+                const parsedDate = new Date(review.created_at);
+                date.textContent = Number.isNaN(parsedDate.getTime())
+                    ? ""
+                    : parsedDate.toLocaleDateString();
+
+                const comment = document.createElement("p");
+                comment.textContent = review.comment || "No written comment.";
+
+                item.append(heading, stars, date, comment);
+                panel.appendChild(item);
+            });
+
+            const formTitle = document.createElement("h4");
+            formTitle.textContent = "Write a review";
+            panel.appendChild(formTitle);
+
+            if (!localStorage.getItem("blycess_token")) {
+                const loginMessage = document.createElement("p");
+                loginMessage.textContent = "Please log in to submit a review.";
+
+                const loginLink = document.createElement("a");
+                loginLink.href = "login.html";
+                loginLink.textContent = "Log in";
+
+                panel.append(loginMessage, loginLink);
+            } else {
+                const form = document.createElement("form");
+                form.className = "review-form";
+
+                const ratingLabel = document.createElement("label");
+                ratingLabel.textContent = "Your rating";
+
+                const rating = document.createElement("select");
+                rating.required = true;
+                rating.name = "rating";
+
+                const placeholder = document.createElement("option");
+                placeholder.value = "";
+                placeholder.textContent = "Choose a rating";
+                placeholder.disabled = true;
+                placeholder.selected = true;
+                rating.appendChild(placeholder);
+
+                for (let value = 5; value >= 1; value--) {
+                    const option = document.createElement("option");
+                    option.value = String(value);
+                    option.textContent = value + " star" + (value === 1 ? "" : "s");
+                    rating.appendChild(option);
+                }
+
+                ratingLabel.appendChild(rating);
+
+                const commentLabel = document.createElement("label");
+                commentLabel.textContent = "Your comment (optional)";
+
+                const comment = document.createElement("textarea");
+                comment.name = "comment";
+                comment.maxLength = 2000;
+                comment.placeholder = "Share your experience with this product...";
+                commentLabel.appendChild(comment);
+
+                const submit = document.createElement("button");
+                submit.type = "submit";
+                submit.textContent = "Submit review";
+
+                const message = document.createElement("p");
+                message.className = "review-message";
+
+                form.append(ratingLabel, commentLabel, submit, message);
+
+                form.addEventListener("submit", async event => {
+                    event.preventDefault();
+
+                    submit.disabled = true;
+                    message.textContent = "Submitting review...";
+
+                    try {
+                        await apiRequest(
+                            "/products/" + encodeURIComponent(product.id) + "/reviews",
+                            {
+                                method: "POST",
+                                headers: {
+                                    Authorization: "Bearer " +
+                                        localStorage.getItem("blycess_token")
+                                },
+                                body: JSON.stringify({
+                                    rating: Number(rating.value),
+                                    comment: comment.value.trim()
+                                })
+                            }
+                        );
+
+                        message.textContent = "Your review was submitted successfully.";
+                        loaded = false;
+                        toggle.click();
+                        toggle.click();
+                    } catch (error) {
+                        message.textContent = error.message ||
+                            "Could not submit your review.";
+                    } finally {
+                        submit.disabled = false;
+                    }
+                });
+
+                panel.appendChild(form);
+            }
+
+            loaded = true;
+        } catch (error) {
+            panel.textContent = error.message || "Could not load reviews.";
+        }
+    });
+
+    section.append(toggle, panel);
+    return section;
+}
+
 function createProductCard(product) {
     const card = document.createElement("div");
     card.className = "product-card";
@@ -212,6 +396,25 @@ function createProductCard(product) {
     const price = document.createElement("p");
     price.className = "product-price";
     price.textContent = formatPrice(product.price);
+
+    // Product rating summary
+    const ratingSection = document.createElement("div");
+    ratingSection.className = "product-rating";
+
+    const ratingStars = document.createElement("span");
+    ratingStars.className = "product-rating-stars";
+
+    const average = Number(product.averageRating || 0);
+    ratingStars.textContent = "★".repeat(Math.round(average)) +
+        "☆".repeat(5 - Math.round(average));
+
+    const ratingText = document.createElement("span");
+    ratingText.className = "product-rating-text";
+    ratingText.textContent = product.reviewCount
+        ? average.toFixed(1) + " / 5 (" + product.reviewCount + " reviews)"
+        : "No reviews yet";
+
+    ratingSection.append(ratingStars, ratingText);
 
     const location = document.createElement("p");
     location.textContent = "Location: " +
@@ -328,9 +531,13 @@ function createProductCard(product) {
         }
     });
 
+    const reviewsSection = createProductReviewsSection(product);
+
     details.append(
         name,
         price,
+        ratingSection,
+        reviewsSection,
         location,
         category,
         description,

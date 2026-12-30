@@ -1868,3 +1868,148 @@ button {
         min-width: 90px;
     }
 }
+
+
+/* ------------------------------------------
+   Product Ratings and Reviews
+------------------------------------------ */
+
+.product-rating {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0;
+}
+
+.product-rating-stars,
+.review-stars {
+    color: #f5a623;
+    letter-spacing: 2px;
+    font-size: 16px;
+}
+
+.product-rating-text {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.product-reviews {
+    margin: 12px 0;
+}
+
+.reviews-toggle {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--dark-purple);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--dark-purple);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.reviews-toggle:hover {
+    background: var(--dark-purple);
+    color: white;
+}
+
+.reviews-panel {
+    margin-top: 12px;
+    padding: 15px;
+    border: 1px solid #e5def5;
+    border-radius: 12px;
+    background: #faf8ff;
+}
+
+.reviews-panel[hidden] {
+    display: none;
+}
+
+.reviews-summary {
+    color: var(--dark-purple);
+    font-weight: 700;
+    margin-bottom: 14px;
+}
+
+.review-item {
+    padding: 12px 0;
+    border-bottom: 1px solid #e8e1f2;
+}
+
+.review-item strong {
+    color: var(--dark-purple);
+}
+
+.review-item small {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.review-item p {
+    margin-top: 8px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.reviews-panel h4 {
+    margin: 18px 0 12px;
+    color: var(--dark-purple);
+}
+
+.review-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.review-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: var(--dark-purple);
+    font-weight: 600;
+}
+
+.review-form select,
+.review-form textarea {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #d8cdec;
+    border-radius: 8px;
+    background: white;
+    color: #333;
+    font: inherit;
+}
+
+.review-form textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.review-form button {
+    padding: 11px 16px;
+    border: none;
+    border-radius: 8px;
+    background: var(--dark-purple);
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.review-form button:hover {
+    opacity: 0.9;
+}
+
+.review-form button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.review-message {
+    color: var(--dark-purple);
+    font-size: 13px;
+}
