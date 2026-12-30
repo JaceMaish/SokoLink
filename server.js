@@ -760,11 +760,34 @@ app.delete("/api/auth/wishlist/:productId", requireUser, async (req, res) => {
 app.get("/api/products", async (req, res) => {
     try {
         const [products] = await pool.execute(
-            `SELECT id, name, price, category, description,
-                    location, seller_phone, image_data, status, created_at
-             FROM products
-             WHERE status = 'approved'
-             ORDER BY created_at DESC`
+            `SELECT
+                p.id,
+                p.name,
+                p.price,
+                p.category,
+                p.description,
+                p.location,
+                p.seller_phone,
+                p.image_data,
+                p.status,
+                p.created_at,
+                p.user_id AS seller_id,
+                u.full_name AS seller_name,
+                u.profile_image AS seller_profile_image,
+                CASE
+                    WHEN u.membership_type = "premium"
+                     AND u.membership_status = "active"
+                     AND (
+                        u.membership_expires_at IS NULL
+                        OR u.membership_expires_at > NOW()
+                     )
+                    THEN "premium"
+                    ELSE "standard"
+                END AS seller_membership
+             FROM products p
+             LEFT JOIN users u ON p.user_id = u.id
+             WHERE p.status = "approved"
+             ORDER BY p.created_at DESC`
         );
 
         res.json(products);
@@ -779,7 +802,93 @@ app.get("/api/products", async (req, res) => {
 });
 
 // ------------------------------------------
+// ------------------------------------------
+// PUBLIC SELLER PROFILES
+// ------------------------------------------
+
+app.get("/api/sellers/:id", async (req, res) => {
+    try {
+        const sellerId = Number(req.params.id);
+
+        if (!Number.isSafeInteger(sellerId) || sellerId <= 0) {
+            return res.status(400).json({
+                message: "Invalid seller ID."
+            });
+        }
+
+        const [sellers] = await pool.execute(
+            `SELECT
+                id,
+                full_name,
+                profile_image,
+                membership_type,
+                membership_status,
+                membership_expires_at,
+                created_at
+             FROM users
+             WHERE id = ?
+             LIMIT 1`,
+            [sellerId]
+        );
+
+        if (!sellers.length) {
+            return res.status(404).json({
+                message: "Seller not found."
+            });
+        }
+
+        const seller = sellers[0];
+
+        const isPremium =
+            seller.membership_type === "premium" &&
+            seller.membership_status === "active" &&
+            (
+                !seller.membership_expires_at ||
+                new Date(seller.membership_expires_at) > new Date()
+            );
+
+        const [products] = await pool.execute(
+            `SELECT
+                id,
+                name,
+                price,
+                category,
+                description,
+                location,
+                seller_phone,
+                image_data,
+                status,
+                created_at
+             FROM products
+             WHERE user_id = ?
+               AND status = "approved"
+             ORDER BY created_at DESC`,
+            [sellerId]
+        );
+
+        res.json({
+            seller: {
+                id: seller.id,
+                name: seller.full_name,
+                profileImage: seller.profile_image,
+                membershipType: isPremium ? "premium" : "standard",
+                createdAt: seller.created_at
+            },
+            products
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: "Could not load seller profile."
+        });
+    }
+});
+
 // ADMIN LOGIN
+
+
 // ------------------------------------------
 
 app.post("/api/admin/login", (req, res) => {

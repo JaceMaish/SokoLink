@@ -33,7 +33,13 @@ function normalizeProduct(product) {
         // Advertiser details for admin dashboard
         customerName: product.customer_name || "Unknown customer",
         customerEmail: product.customer_email || "Not available",
-        customerPhone: product.customer_phone || "Not available"
+        customerPhone: product.customer_phone || "Not available",
+
+        // Public seller profile information
+        sellerId: product.seller_id || null,
+        sellerName: product.seller_name || "Unknown seller",
+        sellerProfileImage: product.seller_profile_image || "",
+        sellerMembership: product.seller_membership || "standard"
     };
 }
 
@@ -218,6 +224,38 @@ function createProductCard(product) {
     const description = document.createElement("p");
     description.textContent = product.description || "";
 
+    // Public seller information
+    const sellerSection = document.createElement("div");
+    sellerSection.className = "product-seller";
+
+    const sellerLink = document.createElement("a");
+    sellerLink.className = "product-seller-link";
+    sellerLink.href = product.sellerId
+        ? "seller-profile.html?id=" + encodeURIComponent(product.sellerId)
+        : "#";
+    sellerLink.setAttribute("aria-label", "View seller profile");
+
+    const sellerImage = document.createElement("img");
+    sellerImage.className = "product-seller-image";
+    sellerImage.src = product.sellerProfileImage ||
+        "image/default-profile.png";
+    sellerImage.alt = "";
+
+    const sellerName = document.createElement("span");
+    sellerName.className = "product-seller-name";
+    sellerName.textContent = product.sellerName || "Unknown seller";
+
+    sellerLink.append(sellerImage, sellerName);
+
+    sellerSection.appendChild(sellerLink);
+
+    if (product.sellerMembership === "premium") {
+        const premiumBadge = document.createElement("span");
+        premiumBadge.className = "seller-premium-badge";
+        premiumBadge.textContent = "♛ Premium";
+        sellerSection.appendChild(premiumBadge);
+    }
+
     const contact = document.createElement("a");
     contact.textContent = "Contact Seller on WhatsApp";
     contact.className = "whatsapp-button";
@@ -296,6 +334,7 @@ function createProductCard(product) {
         location,
         category,
         description,
+        sellerSection,
         wishlistButton,
         contact
     );
