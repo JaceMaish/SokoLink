@@ -846,7 +846,7 @@ app.post("/api/products/:id/reviews", requireUser, async (req, res) => {
         }
 
         const [products] = await pool.execute(
-            `SELECT id, user_id
+            `SELECT id, user_id, name
              FROM products
              WHERE id = ? AND status = ?`,
             [productId, "approved"]
@@ -873,6 +873,26 @@ app.post("/api/products/:id/reviews", requireUser, async (req, res) => {
              VALUES (?, ?, ?, ?)`,
             [productId, req.userId, rating, comment || null]
         );
+
+        const sellerId = products[0].user_id;
+
+        if (sellerId && Number(sellerId) !== Number(req.userId)) {
+            try {
+                await pool.execute(
+                    `INSERT INTO notifications (user_id, type, title, message, link)
+                     VALUES (?, ?, ?, ?, ?)`,
+                    [
+                        sellerId,
+                        "new_review",
+                        "New review on your advert",
+                        `Someone rated "${products[0].name}" ${rating} out of 5 stars.`,
+                        "/account.html"
+                    ]
+                );
+            } catch (notificationError) {
+                console.error("Could not create review notification:", notificationError);
+            }
+        }
 
         res.status(201).json({
             message: "Your review was submitted successfully."
@@ -1035,6 +1055,95 @@ app.get("/api/sellers/:id", async (req, res) => {
     }
 });
 
+// ------------------------------------------
+// NOTIFICATION CENTER
+// ------------------------------------------
+
+app.get("/api/notifications", requireUser, async (req, res) => {
+    try {
+        const [notifications] = await pool.execute(
+            `SELECT id, type, title, message, link, is_read, created_at
+             FROM notifications
+             WHERE user_id = ?
+             ORDER BY created_at DESC, id DESC
+             LIMIT 50`,
+            [req.userId]
+        );
+
+        const [counts] = await pool.execute(
+            `SELECT COUNT(*) AS unread_count
+             FROM notifications
+             WHERE user_id = ? AND is_read = 0`,
+            [req.userId]
+        );
+
+        res.json({
+            notifications,
+            unreadCount: Number(counts[0].unread_count)
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Could not load notifications."
+        });
+    }
+});
+
+app.patch("/api/notifications/:id/read", requireUser, async (req, res) => {
+    try {
+        const notificationId = Number(req.params.id);
+
+        if (!Number.isSafeInteger(notificationId) || notificationId <= 0) {
+            return res.status(400).json({
+                message: "Invalid notification ID."
+            });
+        }
+
+        const [existing] = await pool.execute(
+            "SELECT id FROM notifications WHERE id = ? AND user_id = ? LIMIT 1",
+            [notificationId, req.userId]
+        );
+
+        if (!existing.length) {
+            return res.status(404).json({
+                message: "Notification not found."
+            });
+        }
+
+        await pool.execute(
+            "UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?",
+            [notificationId, req.userId]
+        );
+
+        res.json({
+            message: "Notification marked as read."
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Could not update notification."
+        });
+    }
+});
+
+app.patch("/api/notifications/read-all", requireUser, async (req, res) => {
+    try {
+        await pool.execute(
+            "UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0",
+            [req.userId]
+        );
+
+        res.json({
+            message: "All notifications marked as read."
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Could not update notifications."
+        });
+    }
+});
+
 // ADMIN LOGIN
 
 
@@ -1127,7 +1236,7 @@ app.patch("/api/admin/customers/:id/status", requireAdmin, async (req, res) => {
         }
 
         const [customers] = await pool.execute(
-            "SELECT id FROM users WHERE id = ? LIMIT 1",
+            "SELECT id, account_status FROM users WHERE id = ? LIMIT 1",
             [id]
         );
 
@@ -1145,6 +1254,28 @@ app.patch("/api/admin/customers/:id/status", requireAdmin, async (req, res) => {
                 if (session.userId === id) {
                     userSessions.delete(token);
                 }
+            }
+        }
+
+        if (customers[0].account_status !== status) {
+            try {
+                await pool.execute(
+                    `INSERT INTO notifications (user_id, type, title, message, link)
+                     VALUES (?, ?, ?, ?, ?)`,
+                    [
+                        id,
+                        "account_status",
+                        status === "deactivated"
+                            ? "Account deactivated"
+                            : "Account reactivated",
+                        status === "deactivated"
+                            ? "Your BLYCESS account has been deactivated. Please contact BLYCESS support for assistance."
+                            : "Your BLYCESS account has been reactivated. You can now access your account again.",
+                        "/account.html"
+                    ]
+                );
+            } catch (notificationError) {
+                console.error("Could not create account status notification:", notificationError);
             }
         }
 
@@ -1204,6 +1335,22 @@ app.patch("/api/admin/customers/:id/membership", requireAdmin, async (req, res) 
                 ["premium", "active", "premium", "active", durations[plan], id]
             );
 
+            try {
+                await pool.execute(
+                    `INSERT INTO notifications (user_id, type, title, message, link)
+                     VALUES (?, ?, ?, ?, ?)`,
+                    [
+                        id,
+                        "membership",
+                        "BLYCESS Premium activated!",
+                        `Your ${plan} BLYCESS Premium membership has been activated successfully.`,
+                        "/account.html"
+                    ]
+                );
+            } catch (notificationError) {
+                console.error("Could not create Premium notification:", notificationError);
+            }
+
             return res.json({
                 message: "Premium membership activated successfully."
             });
@@ -1213,6 +1360,22 @@ app.patch("/api/admin/customers/:id/membership", requireAdmin, async (req, res) 
             "UPDATE users SET membership_type = ?, membership_status = ?, membership_expires_at = NULL WHERE id = ?",
             ["standard", "active", id]
         );
+
+        try {
+            await pool.execute(
+                `INSERT INTO notifications (user_id, type, title, message, link)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [
+                    id,
+                    "membership",
+                    "Membership updated",
+                    "Your BLYCESS account is now on Standard membership.",
+                    "/account.html"
+                ]
+            );
+        } catch (notificationError) {
+            console.error("Could not create Standard membership notification:", notificationError);
+        }
 
         res.json({
             message: "Customer returned to Standard membership."
@@ -1298,15 +1461,48 @@ app.patch("/api/admin/products/:id/status", requireAdmin, async (req, res) => {
             });
         }
 
-        const [result] = await pool.execute(
+        const [products] = await pool.execute(
+            "SELECT user_id, name, status FROM products WHERE id = ? LIMIT 1",
+            [id]
+        );
+
+        if (!products.length) {
+            return res.status(404).json({
+                message: "Product not found."
+            });
+        }
+
+        const product = products[0];
+
+        await pool.execute(
             "UPDATE products SET status = ? WHERE id = ?",
             [status, id]
         );
 
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "Product not found."
-            });
+        if (product.user_id && product.status !== status) {
+            try {
+                const title = status === "approved"
+                    ? "Your advert has been approved!"
+                    : "Your advert needs attention";
+
+                const message = status === "approved"
+                    ? `Your advert "${product.name}" has been approved and is now visible on BLYCESS.`
+                    : `Your advert "${product.name}" has been rejected. Please review it and contact BLYCESS support if you need assistance.`;
+
+                await pool.execute(
+                    `INSERT INTO notifications (user_id, type, title, message, link)
+                     VALUES (?, ?, ?, ?, ?)`,
+                    [
+                        product.user_id,
+                        "product_status",
+                        title,
+                        message,
+                        "/account.html"
+                    ]
+                );
+            } catch (notificationError) {
+                console.error("Could not create advert notification:", notificationError);
+            }
         }
 
         res.json({
