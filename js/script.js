@@ -29,6 +29,8 @@ function normalizeProduct(product) {
         phone: product.seller_phone || "",
         image: product.image_data || "",
         status: product.status,
+        isFeatured: Number(product.is_featured || 0) === 1,
+        featuredUntil: product.featured_until || null,
         date: product.created_at,
         reviewCount: Number(product.review_count || 0),
         averageRating: Number(product.average_rating || 0),
@@ -379,6 +381,13 @@ function createProductCard(product) {
     const card = document.createElement("div");
     card.className = "product-card";
 
+    if (product.isFeatured) {
+        const featuredBadge = document.createElement("span");
+        featuredBadge.className = "featured-product-badge";
+        featuredBadge.textContent = "★ FEATURED";
+        card.appendChild(featuredBadge);
+    }
+
     if (product.image) {
         const image = document.createElement("img");
         image.src = product.image;
@@ -611,6 +620,21 @@ async function loadProducts() {
         const data = await apiRequest("/products");
 
         allProducts = data.map(normalizeProduct);
+
+        const featuredContainer = document.getElementById("featuredProducts");
+        const featuredSection = document.getElementById("featuredAdsSection");
+
+        if (featuredContainer && featuredSection) {
+            const featuredProducts = allProducts.filter(product => product.isFeatured);
+
+            featuredContainer.replaceChildren();
+
+            featuredProducts.forEach(product => {
+                featuredContainer.appendChild(createProductCard(product));
+            });
+
+            featuredSection.hidden = featuredProducts.length === 0;
+        }
 
         applyProductFilters();
     } catch (error) {
@@ -1240,6 +1264,20 @@ async function updateProductStatus(id, status) {
     }
 }
 
+async function updateFeaturedStatus(id, isFeatured, featuredUntil = null) {
+    try {
+        const result = await adminRequest("/admin/products/" + id + "/featured", {
+            method: "PATCH",
+            body: JSON.stringify({ isFeatured, featuredUntil })
+        });
+
+        alert(result.message);
+        await renderAdminProducts();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
 async function deleteAdminProduct(id, title) {
     if (!confirm("Permanently delete the advert " + title + "? This cannot be undone.")) return;
 
@@ -1385,6 +1423,57 @@ card.appendChild(owner);
                 status.className = "product-status";
 
                 card.appendChild(status);
+
+                if (product.status === "approved") {
+                    const featuredInfo = document.createElement("p");
+                    featuredInfo.className = "product-status";
+                    featuredInfo.textContent = product.isFeatured
+                        ? "Featured: Yes" + (product.featuredUntil ? " · Until " + new Date(product.featuredUntil).toLocaleDateString() : "")
+                        : "Featured: No";
+                    card.appendChild(featuredInfo);
+
+                    const featureControls = document.createElement("div");
+                    featureControls.className = "featured-ad-controls";
+
+                    if (product.isFeatured) {
+                        const removeFeatured = document.createElement("button");
+                        removeFeatured.type = "button";
+                        removeFeatured.className = "featured-remove-button";
+                        removeFeatured.textContent = "Remove Featured";
+                        removeFeatured.addEventListener("click", () => {
+                            updateFeaturedStatus(product.id, false);
+                        });
+                        featureControls.appendChild(removeFeatured);
+                    } else {
+                        const expiryInput = document.createElement("input");
+                        expiryInput.type = "date";
+                        expiryInput.className = "featured-expiry-input";
+                        expiryInput.min = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+                        expiryInput.setAttribute("aria-label", "Featured advert expiry date");
+
+                        const featureButton = document.createElement("button");
+                        featureButton.type = "button";
+                        featureButton.className = "featured-add-button";
+                        featureButton.textContent = "Feature Advert";
+                        featureButton.addEventListener("click", () => {
+                            if (!expiryInput.value) {
+                                alert("Choose an expiry date first.");
+                                expiryInput.focus();
+                                return;
+                            }
+
+                            updateFeaturedStatus(
+                                product.id,
+                                true,
+                                new Date(expiryInput.value + "T23:59:59").toISOString()
+                            );
+                        });
+
+                        featureControls.append(expiryInput, featureButton);
+                    }
+
+                    card.appendChild(featureControls);
+                }
 
                 const deleteButton = document.createElement("button");
                 deleteButton.type = "button";

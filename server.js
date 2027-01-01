@@ -930,6 +930,14 @@ app.get("/api/products", async (req, res) => {
                 p.image_data,
                 p.status,
                 p.created_at,
+                CASE
+                    WHEN p.is_featured = 1 AND p.featured_until > NOW() THEN 1
+                    ELSE 0
+                END AS is_featured,
+                CASE
+                    WHEN p.is_featured = 1 AND p.featured_until > NOW() THEN p.featured_until
+                    ELSE NULL
+                END AS featured_until,
                 (
                     SELECT COUNT(*)
                     FROM product_reviews pr
@@ -1519,6 +1527,78 @@ app.patch("/api/admin/products/:id/status", requireAdmin, async (req, res) => {
 });
 
 // ------------------------------------------
+// ------------------------------------------
+// ADMIN FEATURE OR UNFEATURE PRODUCT
+// ------------------------------------------
+
+app.patch("/api/admin/products/:id/featured", requireAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { isFeatured, featuredUntil } = req.body;
+
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ message: "Invalid product ID." });
+        }
+
+        if (typeof isFeatured !== "boolean") {
+            return res.status(400).json({ message: "Invalid featured status." });
+        }
+
+        const [products] = await pool.execute(
+            "SELECT id, name, status FROM products WHERE id = ? LIMIT 1",
+            [id]
+        );
+
+        if (!products.length) {
+            return res.status(404).json({ message: "Product not found." });
+        }
+
+        if (isFeatured && products[0].status !== "approved") {
+            return res.status(400).json({
+                message: "Only approved adverts can be featured."
+            });
+        }
+
+        if (isFeatured) {
+            if (!featuredUntil || !Number.isFinite(Date.parse(featuredUntil))) {
+                return res.status(400).json({
+                    message: "A valid featured expiry date is required."
+                });
+            }
+
+            const expiry = new Date(featuredUntil);
+
+            if (expiry <= new Date()) {
+                return res.status(400).json({
+                    message: "Featured expiry must be in the future."
+                });
+            }
+
+            await pool.execute(
+                "UPDATE products SET is_featured = 1, featured_until = ? WHERE id = ?",
+                [expiry, id]
+            );
+        } else {
+            await pool.execute(
+                "UPDATE products SET is_featured = 0, featured_until = NULL WHERE id = ?",
+                [id]
+            );
+        }
+
+        res.json({
+            message: isFeatured
+                ? "Advert featured successfully."
+                : "Featured status removed successfully."
+        });
+
+    } catch (error) {
+        console.error("Featured advert error:", error);
+        res.status(500).json({
+            message: "Could not update featured advert."
+        });
+    }
+});
+
 // ADMIN DELETE PRODUCT ADVERT
 // ------------------------------------------
 

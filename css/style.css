@@ -1333,6 +1333,107 @@ button {
 }
 
 
+
+/* BLYCESS FEATURED ADS SECTION */
+.featured-ads-section {
+    margin-top: 25px;
+    margin-bottom: 30px;
+}
+
+.featured-ads-section .section-heading h2 {
+    color: #805500;
+}
+
+.featured-ads-section .product-grid {
+    margin-top: 18px;
+}
+
+.featured-ads-section[hidden] {
+    display: none !important;
+}
+
+/* BLYCESS FEATURED PRODUCT BADGE */
+.featured-product-badge {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    width: fit-content;
+    margin: 12px 15px 0;
+    padding: 7px 12px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #f8d477, #e5a928);
+    color: #513500;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    box-shadow: 0 2px 7px rgba(145, 100, 15, 0.18);
+}
+
+/* BLYCESS FEATURED ADVERT CONTROLS */
+.featured-ad-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 0 17px 14px;
+    box-sizing: border-box;
+}
+
+.featured-expiry-input {
+    flex: 1 1 160px;
+    min-width: 0;
+    padding: 11px;
+    border: 1px solid #d8d2e8;
+    border-radius: 7px;
+    background: #fff;
+    color: #333;
+    font: inherit;
+}
+
+.featured-ad-controls button {
+    flex: 1 1 130px;
+    min-height: 42px;
+    padding: 10px 13px;
+    border: none;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.featured-add-button {
+    background: #6f42c1;
+    color: #fff;
+}
+
+.featured-add-button:hover {
+    background: #59339d;
+}
+
+.featured-remove-button {
+    background: #fff0d6;
+    color: #805000;
+    border: 1px solid #e5bd73 !important;
+}
+
+.featured-remove-button:hover {
+    background: #ffe3ad;
+}
+
+@media (max-width: 380px) {
+    .featured-ad-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .featured-ad-controls input,
+    .featured-ad-controls button {
+        width: 100%;
+        flex-basis: auto;
+    }
+}
+
 /* BLYCESS MEMBERSHIP BUTTON COLOURS ONLY */
 #registeredCustomers .membership-standard {
     background: #198754;
