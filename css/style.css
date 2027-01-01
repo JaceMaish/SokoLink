@@ -2283,3 +2283,127 @@ button {
     }
 }
 
+
+
+
+/* BLYCESS ACCOUNT DASHBOARD */
+
+.account-layout-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    align-items: stretch;
+}
+
+.account-layout-grid > .section {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 28px;
+    background: #ffffff;
+    border: 1px solid #ebe7f3;
+    border-radius: 18px;
+    box-shadow: 0 5px 18px rgba(45, 25, 80, 0.055);
+}
+
+.account-layout-grid .section-heading {
+    margin-bottom: 20px;
+}
+
+.account-layout-grid .section-heading h2 {
+    margin-bottom: 7px;
+    font-size: 21px;
+}
+
+.account-layout-grid .section-heading p {
+    margin: 0;
+    color: #777386;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.account-layout-grid form {
+    max-width: 100%;
+}
+
+.account-layout-grid .form-group {
+    margin-bottom: 17px;
+}
+
+.account-top-grid .profile-picture-section {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 24px;
+    min-height: 100%;
+    text-align: left;
+}
+
+.account-top-grid .profile-picture-section .section-heading {
+    margin-bottom: 12px;
+}
+
+.account-top-grid .profile-picture-section form {
+    flex: 1;
+    min-width: 0;
+}
+
+.account-top-grid .profile-picture {
+    flex: 0 0 auto;
+}
+
+.account-products-grid {
+    margin-top: 0;
+}
+
+.account-products-grid > .section:last-child {
+    grid-column: 1 / -1;
+}
+
+.account-layout-grid #membershipCard {
+    margin: 0;
+    border-radius: 18px;
+}
+
+/* Keep the existing Premium gold treatment. */
+.account-layout-grid #membershipCard.premium-membership-card {
+    border: 2px solid #e3b847;
+    box-shadow: 0 7px 22px rgba(190, 145, 40, 0.12);
+}
+
+@media (max-width: 760px) {
+    .account-layout-grid {
+        grid-template-columns: 1fr;
+        gap: 17px;
+    }
+
+    .account-layout-grid > .section {
+        padding: 22px;
+    }
+
+    .account-products-grid > .section:last-child {
+        grid-column: auto;
+    }
+
+    .account-top-grid .profile-picture-section {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+
+    .account-top-grid .profile-picture-section .section-heading {
+        text-align: center;
+    }
+}
+
+
+/* ACCOUNT PRODUCTS: MATCH ADVERTISEMENTS AND WISHLIST CARDS */
+.account-products-grid > .section:first-child,
+.account-products-grid > .section:last-child {
+    grid-column: 1 / -1;
+}
